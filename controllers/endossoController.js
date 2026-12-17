@@ -37,10 +37,11 @@ const CAMPOS_COBERTURAS = [
   "FRANQUIA_BLINDAGEM",
 ];
 
-// Cache em memória (últimos 30 PDFs) e lista de modelos com 404 na conta
+// Cache em memória (últimos 30 PDFs) e controle de modelos em runtime
 const MAX_CACHE_PDF = 30;
 const cacheExtracao = new Map();
 const modelosIndisponiveis = new Set();
+const modelosSemThinkingConfig = new Set();
 
 function calcularHashBuffer(buffer) {
   return crypto.createHash("sha256").update(buffer).digest("hex");
@@ -849,14 +850,37 @@ function aplicarRegrasPorTipo(dados, tipoNormalizado) {
   return dados;
 }
 
+function montarConfigGemini(modelo, schema, abortSignal) {
+  const config = {
+    responseMimeType: "application/json",
+    responseSchema: schema,
+    abortSignal,
+  };
+
+  if (!modelosSemThinkingConfig.has(modelo)) {
+    if (/^gemini-2\.5-flash/i.test(modelo)) {
+      config.thinkingConfig = { thinkingBudget: 0 };
+    } else if (/^gemini-3/i.test(modelo)) {
+      config.thinkingConfig = { thinkingLevel: "LOW" };
+    }
+  }
+
+  return config;
+}
+
 async function gerarComTentativas(ai, prompt, schema) {
+  const modeloEnv = String(process.env.GEMINI_MODEL || "").trim();
   // Modelo mais rápido primeiro; demais ficam apenas como fallback
   const modelos = [
+    ...(modeloEnv ? [modeloEnv] : []),
     "gemini-3.5-flash-lite",
     "gemini-3.5-flash",
     "gemini-3.6-flash",
     "gemini-3.7-flash",
-  ];
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
+  ].filter((m, idx, arr) => arr.indexOf(m) === idx);
+
   const atrasosMs = [600];
   let ultimoErro;
 
@@ -865,20 +889,13 @@ async function gerarComTentativas(ai, prompt, schema) {
 
     for (let tentativa = 0; tentativa <= atrasosMs.length; tentativa++) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 20000);
+      const timer = setTimeout(() => controller.abort(), 30000);
 
       try {
         const resposta = await ai.models.generateContent({
           model: modelo,
           contents: prompt,
-          config: {
-            responseMimeType: "application/json",
-            responseSchema: schema,
-            thinkingConfig: {
-              thinkingLevel: "MINIMAL",
-            },
-            abortSignal: controller.signal,
-          },
+          config: montarConfigGemini(modelo, schema, controller.signal),
         });
         clearTimeout(timer);
         console.log(`Extração concluída com o modelo: ${modelo}`);
@@ -889,6 +906,22 @@ async function gerarComTentativas(ai, prompt, schema) {
 
         const msg = String(err?.message || "");
         const causa = String(err?.cause?.code || err?.cause?.message || "");
+
+        const erroThinking =
+          (err?.status === 400 ||
+            msg.includes("400") ||
+            msg.includes("INVALID_ARGUMENT")) &&
+          /thinking/i.test(msg);
+
+        if (erroThinking && !modelosSemThinkingConfig.has(modelo)) {
+          modelosSemThinkingConfig.add(modelo);
+          console.warn(
+            `Modelo ${modelo} rejeitou thinkingConfig. Repetindo chamada sem thinkingConfig...`
+          );
+          tentativa--;
+          continue;
+        }
+
         const modeloIndisponivel =
           err?.status === 404 ||
           msg.includes("404") ||
@@ -937,7 +970,10 @@ async function gerarComTentativas(ai, prompt, schema) {
     }
   }
 
-  throw ultimoErro;
+  throw (
+    ultimoErro ||
+    new Error("Nenhum modelo Gemini disponível para processar o documento.")
+  );
 }
 
 exports.exibirTelaInicial = (req, res) => {
@@ -1246,7 +1282,7 @@ exports.analisarPdf = async (req, res) => {
     const response = await gerarComTentativas(ai, prompt, schema);
     console.log(`[TEMPO] Gemini API: ${Math.round(performance.now() - tApi)} ms`);
 
-    const dadosExtraidos = JSON.parse(response.text);
+    const dadosExtraidos = JSON.parse(String(response.text || "").trim());
     const dados = aplicarRegrasPorTipo(dadosExtraidos, tipoSelecionado);
 
     if (tipoSelecionado !== "exclusao") {
