@@ -253,10 +253,14 @@ function formatarValorFipe(valor) {
 
 function formatarMarca(valor) {
   const str = String(valor || "").trim();
-  if (!str || str === "-") return "-";
+  if (!str) return "-";
   if (/volkswagen/i.test(str)) return "VW";
-  return str;
+  if (/mercede[sz](?:[\s-]*benz)?|\bm\.?\s*-?\s*benz\b|^m\.?b\.?$/i.test(str)) {
+    return "M.B";
+  }
+  return str.toUpperCase();
 }
+
 
 function formatarPlaca(valor) {
   const str = String(valor || "").trim();
@@ -1044,6 +1048,7 @@ exports.analisarPdf = async (req, res) => {
       Regras obrigatórias:
 - Use EXCLUSIVAMENTE dados do documento (exceto deduzir a marca oficial quando constar apenas o modelo, como "HR 2.5" -> "HYUNDAI").
 - Marca VOLKSWAGEN -> retorne exatamente "VW".
+- Marca MERCEDES-BENZ (ou variações como Mercedes, Mercedez-Benz, M.Benz) -> retorne exatamente "M.B".
 - PLACA ausente, em branco, "A definir" ou "Sem placa" -> retorne exatamente "A/C".
 - Demais campos ausentes ou não aplicáveis -> retorne "-".
 - Valores monetários fora de coberturas (VALOR_FIPE, PREMIO_A_VISTA, VALOR_PARCELA, TOTAL_RESTITUICAO, PREMIO_LIQUIDO, PREMIO_CASCO, PREMIO_RCF, PREMIO_ITEM_SAINDO): formato brasileiro com centavos e SEM "R$" (ex: "108.803,00").
@@ -1090,9 +1095,9 @@ exports.analisarPdf = async (req, res) => {
                 description: "Número sequencial do item na apólice/frota",
               },
               MARCA: {
-                type: Type.STRING,
-                description: "Fabricante/marca do veículo (usar VW para Volkswagen)",
-              },
+  type: Type.STRING,
+  description: "Fabricante/marca do veículo (usar VW para Volkswagen e M.B para Mercedes-Benz)",
+},
               MODELO: {
                 type: Type.STRING,
                 description: "Modelo e versão do veículo",
