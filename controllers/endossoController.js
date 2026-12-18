@@ -251,6 +251,28 @@ function formatarValorFipe(valor) {
   return str.replace(/R\$\s*/gi, "").trim() || "-";
 }
 
+function formatarFranquia(valor, removerCentavosZerados = false) {
+  const str = String(valor || "").trim();
+  if (!str || str === "-") return "-";
+
+  // Prioriza valor precedido por R$; senão ignora percentuais (ex: "Reduzida 50%") e busca o número
+  const matchComCifrao = str.match(/R\$\s*([\d.]+(?:,\d{1,2})?|\d+(?:\.\d{1,2})?)/i);
+  const semPercentual = str.replace(/\d+(?:[.,]\d+)?\s*%/g, " ");
+  const matchNumero =
+    matchComCifrao ||
+    semPercentual.match(/(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+,\d{1,2}|\d+)/);
+
+  if (!matchNumero) return "-";
+
+  const num = parseNumeroBR(matchNumero[1]);
+  if (num <= 0) return "-";
+
+  const formatado = formatarMoedaBR(num);
+  return removerCentavosZerados
+    ? formatado.replace(/,00$/, "")
+    : formatado;
+}
+
 function formatarMarca(valor) {
   const str = String(valor || "").trim();
   if (!str) return "-";
@@ -304,6 +326,7 @@ function normalizarItem(item, motivoPadrao) {
   base.MARCA = formatarMarca(base.MARCA);
   base.PLACA = formatarPlaca(base.PLACA);
   base.ZERO_KM = formatarZeroKm(base.ZERO_KM);
+  base.FRANQUIA_CASCO = formatarFranquia(base.FRANQUIA_CASCO, false);
   base.VALOR_FIPE = formatarValorFipe(base.VALOR_FIPE);
   return base;
 }
@@ -1053,6 +1076,7 @@ exports.analisarPdf = async (req, res) => {
 - Demais campos ausentes ou não aplicáveis -> retorne "-".
 - Valores monetários fora de coberturas (VALOR_FIPE, PREMIO_A_VISTA, VALOR_PARCELA, TOTAL_RESTITUICAO, PREMIO_LIQUIDO, PREMIO_CASCO, PREMIO_RCF, PREMIO_ITEM_SAINDO): formato brasileiro com centavos e SEM "R$" (ex: "108.803,00").
 - Valores monetários de COBERTURAS (DANOS_MATERIAIS, DANOS_CORPORAIS, DANOS_MORAIS, APP_MORTE, APP_INVALIDEZ, BLINDAGEM, FRANQUIA_BLINDAGEM): SEM "R$" e SEM ",00" (ex: "100.000").
+- FRANQUIA_CASCO e FRANQUIA_BLINDAGEM: retorne EXCLUSIVAMENTE o valor monetário sem "R$" (ex: "4.500,00" em FRANQUIA_CASCO e "5.000" em FRANQUIA_BLINDAGEM). NUNCA retorne palavras de tipo como "Reduzida", "Normal", "Obrigatória", "Majorada" ou porcentagens. Se o PDF não informar valor em reais, retorne "-".
 - CASCO: apenas a porcentagem FIPE, SEM a palavra "FIPE" (ex: "100%"). Nunca prêmio nem franquia.
 - GARANTIA_0KM: se o veículo que entra for Zero Km (ZERO_KM = "Sim"), preencha obrigatoriamente "90 dias".
 - TIPO_ADICIONAL / BLINDAGEM / FRANQUIA_BLINDAGEM: se houver "Carroceria" ou "Equipamento" contratado, defina TIPO_ADICIONAL correspondente e preencha valor/franquia nesses campos; caso contrário, use "Blindagem".
@@ -1120,9 +1144,10 @@ exports.analisarPdf = async (req, res) => {
                   "Placa do veículo (7 caracteres, ex: SCS2B27). Caso não encontre a placa no PDF, retorne exatamente A/C",
               },
               FRANQUIA_CASCO: {
-                type: Type.STRING,
-                description: "Tipo e/ou valor da franquia de casco",
-              },
+  type: Type.STRING,
+  description:
+    "Apenas o valor monetário da franquia de casco, sem R$ e sem o tipo/descrição como Reduzida ou Obrigatória (ex: 4.500,00). Retorne - se não constar valor monetário",
+},
               ZERO_KM: { type: Type.STRING, description: "Sim ou Não" },
               COD_FIPE: {
                 type: Type.STRING,
@@ -1193,10 +1218,10 @@ exports.analisarPdf = async (req, res) => {
             "Valor/limite contratado sem R$ e sem ,00 para Blindagem, Carroceria ou Equipamento (ou - se não houver)",
         },
         FRANQUIA_BLINDAGEM: {
-          type: Type.STRING,
-          description:
-            "Franquia contratada sem R$ e sem ,00 para Blindagem, Carroceria ou Equipamento (ou - se não houver)",
-        },
+  type: Type.STRING,
+  description:
+    "Apenas o valor monetário da franquia contratada sem R$, sem ,00 e sem palavras descritivas para Blindagem, Carroceria ou Equipamento (ou - se não houver)",
+},
 
         OPCOES_CARNE: {
           type: Type.ARRAY,
