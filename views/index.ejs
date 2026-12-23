@@ -1562,7 +1562,327 @@
       display: none !important;
     }
 
+    /* ===== BUSCA DE PRÊMIO NA APÓLICE (GOOGLE DRIVE) ===== */
+    .drive-status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      background: rgba(10, 18, 35, 0.82);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 13px 18px;
+      margin-bottom: 18px;
+    }
+    .drive-status-left {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      flex: 1;
+    }
+    .drive-status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background-color: #64748b;
+      box-shadow: 0 0 0 4px rgba(100, 116, 139, 0.16);
+    }
+    .drive-status-dot.connected {
+      background-color: #10b981;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.65);
+    }
+    .drive-status-dot.pending {
+      background-color: #f59e0b;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
+    }
+    .drive-status-dot.error {
+      background-color: #ef4444;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.45);
+    }
+    .drive-status-text {
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+    .drive-status-text strong {
+      color: var(--text-primary);
+    }
+    .drive-status-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .drive-config-drawer {
+      background: rgba(8, 13, 26, 0.88);
+      border: 1px dashed rgba(56, 189, 248, 0.38);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      margin-bottom: 20px;
+      animation: slideUpFade 0.22s ease;
+    }
+    .drive-config-note {
+      font-size: 0.81rem;
+      color: var(--text-secondary);
+      margin: 0 0 14px 0;
+      line-height: 1.5;
+    }
+    .drive-email-share-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 0.81rem;
+    }
+    .drive-email-share-box code {
+      font-family: var(--font-mono);
+      color: #7dd3fc;
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    .drive-summary-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      padding: 0 4px;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+    .drive-summary-bar strong {
+      color: var(--text-primary);
+    }
+
+    .drive-results-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .drive-result-card {
+      background: var(--bg-surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 22px 24px;
+      box-shadow: var(--shadow-card);
+      animation: slideUpFade 0.26s ease;
+      transition: border-color 0.2s ease;
+    }
+    .drive-result-card.is-vigente {
+      border-color: rgba(16, 185, 129, 0.52);
+      box-shadow: 0 14px 36px rgba(2, 6, 23, 0.5), 0 0 0 1px rgba(16, 185, 129, 0.2);
+    }
+    .drive-result-card.is-excluido {
+      border-color: rgba(239, 68, 68, 0.5);
+    }
+    .drive-result-card.is-vencida {
+      opacity: 0.86;
+      border-color: rgba(148, 163, 184, 0.2);
+    }
+
+    .drive-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .drive-card-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    .drive-badges-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .drive-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(30, 41, 59, 0.8);
+      color: #e2e8f0;
+    }
+    .drive-status-pill.vigente {
+      background: rgba(6, 78, 59, 0.8);
+      border-color: rgba(16, 185, 129, 0.65);
+      color: #6ee7b7;
+    }
+    .drive-status-pill.excluido {
+      background: rgba(127, 29, 29, 0.8);
+      border-color: rgba(239, 68, 68, 0.65);
+      color: #fecaca;
+    }
+    .drive-status-pill.vencida,
+    .drive-status-pill.cotacao {
+      background: rgba(51, 65, 85, 0.65);
+      border-color: rgba(148, 163, 184, 0.35);
+      color: #cbd5e1;
+    }
+    .drive-doc-pill {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(14, 165, 233, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #bae6fd;
+    }
+    .drive-folder-pill {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(6, 11, 22, 0.75);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+    .drive-segurado-heading {
+      margin: 0;
+      font-size: 1.12rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+    .drive-file-sub {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      word-break: break-all;
+    }
+
+    .drive-alert-exclusao {
+      background: rgba(127, 29, 29, 0.45);
+      border: 1px solid rgba(248, 113, 113, 0.55);
+      color: #fecaca;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+
+    .drive-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .drive-meta-item {
+      background: rgba(8, 13, 25, 0.68);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    .drive-meta-item span {
+      font-size: 0.69rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+    .drive-meta-item strong {
+      font-size: 0.87rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .drive-meta-item code {
+      font-family: var(--font-mono);
+      font-size: 0.83rem;
+      color: #bae6fd;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .drive-premium-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .drive-premium-grid.has-anualizado {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .drive-card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .drive-obs-text {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      flex: 1;
+      min-width: 200px;
+    }
+    .drive-card-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .inline-link-btn {
+      background: none;
+      border: none;
+      color: #38bdf8;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .inline-link-btn:hover {
+      color: #7dd3fc;
+    }
+
     /* ===== RESPONSIVO ===== */
+    @media (max-width: 1120px) {
+      .drive-meta-grid,
+      .drive-premium-grid,
+      .drive-premium-grid.has-anualizado {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
     @media (max-width: 1120px) {
       .calc-dashboard-grid {
         grid-template-columns: 1fr;
@@ -1607,7 +1927,10 @@
       .day-counter-inputs,
       .calc-results,
       .extract-steps,
-      .extract-skeleton-strip {
+      .extract-skeleton-strip,
+      .drive-meta-grid,
+      .drive-premium-grid,
+      .drive-premium-grid.has-anualizado {
         grid-template-columns: 1fr;
       }
       .day-counter-actions {
@@ -1724,6 +2047,19 @@
             <span>Placa / Chassi → FIPE</span>
           </span>
           <span class="nav-badge" id="badgeDecodSidebar">API</span>
+        </button>
+
+        <button type="button" class="nav-btn" data-tab="drive" id="navBtnDrive">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+            <circle cx="12" cy="13" r="3"></circle>
+            <line x1="14.2" y1="15.2" x2="16.5" y2="17.5"></line>
+          </svg>
+          <span class="nav-btn-info">
+            <strong>Prêmio na Apólice</strong>
+            <span>Placa / Chassi → Google Drive</span>
+          </span>
+          <span class="nav-badge" id="badgeDriveSidebar">Drive</span>
         </button>
       </nav>
 
@@ -2085,6 +2421,23 @@
                   </div>
                 </div>
 
+                <!-- NOMENCLATURA DO ARQUIVO POWERPOINT (.PPTX) -->
+                <div class="card" style="padding: 16px 22px; margin-bottom: 16px;">
+                  <input type="hidden" id="ARQUIVO_CALCULO_ORIGEM" name="ARQUIVO_CALCULO_ORIGEM" value="<%= dados.ARQUIVO_CALCULO_ORIGEM || '' %>" />
+                  <input type="hidden" id="SEGURADO_ARQUIVO" name="SEGURADO_ARQUIVO" value="<%= dados.SEGURADO_ARQUIVO || '' %>" />
+                  <input type="hidden" id="MOV_ARQUIVO" name="MOV_ARQUIVO" value="<%= dados.MOV_ARQUIVO || '' %>" />
+                  <div class="field" style="margin-bottom: 0;">
+                    <label for="NOME_ARQUIVO_PPTX">Nome do arquivo PowerPoint ao baixar (.pptx)</label>
+                    <input
+                      type="text"
+                      id="NOME_ARQUIVO_PPTX"
+                      name="NOME_ARQUIVO_PPTX"
+                      value="<%= dados.NOME_ARQUIVO_PPTX || ('PCOM_ENDOSSO_' + (dados.SEGURADO && dados.SEGURADO !== '-' ? dados.SEGURADO : 'SEGURADO') + '_' + tipoSelecionado.toUpperCase()) %>"
+                      placeholder="PCOM_ENDOSSO_NOME DO SEGURADO_MOV"
+                    />
+                  </div>
+                </div>
+
                 <button type="submit" class="btn btn-success">Gerar PowerPoint (.pptx)</button>
               </form>
 
@@ -2228,7 +2581,10 @@
               </div>
               <div class="grid-2">
                 <div class="field">
-                  <label for="subPremioSaindo">Prêmio item saindo (R$)</label>
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                    <label for="subPremioSaindo" style="margin-bottom:4px;">Prêmio item saindo (R$)</label>
+                    <button type="button" class="inline-link-btn" data-goto-tab="drive" title="Consultar prêmio deste item na apólice salva no Google Drive">Buscar no Drive →</button>
+                  </div>
                   <input type="text" id="subPremioSaindo" placeholder="Ex: 7.138,22" value="<%= premioSaindoInicial %>" />
                   <span class="calc-hint" id="hintItemSaindo"><%= calc.origemItemSaindo %></span>
                 </div>
@@ -2411,6 +2767,167 @@
           </div>
         </section>
 
+        <!-- ======================================================= -->
+        <!-- TELA 4: BUSCAR PRÊMIO NA APÓLICE VIGENTE (GOOGLE DRIVE) -->
+        <!-- ======================================================= -->
+        <section id="view-drive" class="tab-view">
+          <header class="page-header">
+            <div>
+              <h1>Prêmio na Apólice (Google Drive)</h1>
+              <p>Consulte o prêmio de <strong>Casco</strong>, <strong>RCF</strong> e <strong>Prêmio Líquido</strong> pela placa ou chassi nas subpastas de segurados salvas no Drive.</p>
+            </div>
+          </header>
+
+          <!-- BARRA DE STATUS DA CONEXÃO COM O GOOGLE DRIVE -->
+          <div class="drive-status-bar" id="driveStatusBar">
+            <div class="drive-status-left">
+              <span class="drive-status-dot" id="driveStatusDot"></span>
+              <span class="drive-status-text" id="driveStatusText">Clique em "Atualizar subpastas" ou faça uma busca para conectar ao Google Drive.</span>
+            </div>
+            <div class="drive-status-actions">
+              <button type="button" class="btn btn-sm btn-secondary" id="btnRecarregarPastasDrive">
+                Atualizar subpastas
+              </button>
+              <button type="button" class="btn btn-sm btn-secondary" id="btnToggleConfigDrive">
+                Configurar Pasta
+              </button>
+            </div>
+          </div>
+
+          <!-- GAVETA OPCIONAL DE CONFIGURAÇÃO / TESTE RÁPIDO -->
+          <div class="drive-config-drawer hidden" id="driveConfigDrawer">
+            <p class="drive-config-note">
+              Compartilhe a <strong>pasta principal das apólices</strong> no Google Drive (como <em>Leitor</em>) com o e-mail da Conta de Serviço e defina <code>GOOGLE_DRIVE_FOLDER_ID</code> no <code>.env</code> / Render — ou cole o link/ID da pasta abaixo para testar agora:
+            </p>
+
+            <div class="drive-email-share-box" id="driveEmailShareBox">
+              <span>E-mail da Conta de Serviço: <code id="driveClientEmailCode">Não detectado no servidor (.env / credentials.json)</code></span>
+              <button type="button" class="btn btn-sm btn-secondary" id="btnCopiarEmailService">Copiar e-mail</button>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="driveFolderOverride">Link ou ID da Pasta Principal no Drive (opcional se já estiver no .env)</label>
+                <input
+                  type="text"
+                  id="driveFolderOverride"
+                  placeholder="Ex: https://drive.google.com/drive/folders/1AbCdEf..."
+                  autocomplete="off"
+                />
+              </div>
+              <div class="field">
+                <label for="driveApiKeyOverride">Chave API Gemini (opcional se já estiver no .env)</label>
+                <input
+                  type="password"
+                  id="driveApiKeyOverride"
+                  placeholder="AIza..."
+                  autocomplete="off"
+                />
+              </div>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; gap:8px;">
+              <button type="button" class="btn btn-sm" id="btnSalvarTestarDrive">Salvar e Carregar Subpastas</button>
+            </div>
+          </div>
+
+          <!-- FORMULÁRIO DE BUSCA POR PLACA OU CHASSI NAS SUBPASTAS -->
+          <form id="formBuscarDrive" class="card">
+            <div class="card-header">
+              <h2>1. Filtrar Subpasta do Segurado e Informar Veículo</h2>
+            </div>
+
+            <div class="grid-2" style="margin-bottom: 6px;">
+              <div class="field">
+                <label for="driveSeguradoSelect">Subpasta do Segurado no Drive</label>
+                <select id="driveSeguradoSelect">
+                  <option value="">Todas as subpastas de segurados (busca automática)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="driveFiltroSegurado">Filtro rápido de segurado (opcional)</label>
+                <input
+                  type="text"
+                  id="driveFiltroSegurado"
+                  placeholder="Digite parte do nome do segurado para filtrar a lista..."
+                  autocomplete="off"
+                />
+              </div>
+            </div>
+
+            <div class="decod-row">
+              <input
+                type="text"
+                id="driveCodigo"
+                placeholder="Digite a PLACA (ex: ABC1D23) ou o CHASSI (17 caracteres)"
+                maxlength="24"
+                autocomplete="off"
+                required
+              />
+              <span id="driveCodigoBadge" class="decod-badge">Aguardando</span>
+              <button type="submit" class="btn" id="btnBuscarPremioDrive">Buscar prêmio na apólice</button>
+            </div>
+
+            <div class="decod-opcoes" style="margin-top: 6px;">
+              <label class="decod-check" for="driveIncluirVencidas">
+                <input type="checkbox" id="driveIncluirVencidas" />
+                Mostrar também apólices vencidas e cotações antigas
+              </label>
+            </div>
+          </form>
+
+          <!-- PAINEL ANIMADO DE VARREDURA NO GOOGLE DRIVE -->
+          <div id="driveLoadingCard" class="extract-card hidden" aria-live="polite">
+            <div class="extract-top">
+              <div class="extract-scanner" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                  <line x1="8" y1="13" x2="16" y2="13"></line>
+                  <line x1="8" y1="17" x2="13" y2="17"></line>
+                </svg>
+                <div class="extract-scanner-line"></div>
+              </div>
+
+              <div class="extract-head-info">
+                <div class="extract-title-row">
+                  <strong id="driveLoadingTitle">Localizando veículo nas apólices do Drive...</strong>
+                  <span class="extract-ai-pill">
+                    <span class="extract-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                    Drive + IA
+                  </span>
+                  <span class="extract-file-pill" id="driveLoadingPlatePill">VEÍCULO</span>
+                </div>
+                <p id="driveLoadingSub">Inspecionando os PDFs candidatos, validando a vigência atual e separando o prêmio individual do item.</p>
+              </div>
+
+              <div class="extract-right">
+                <span class="extract-timer" id="driveLoadingTimer">00:00</span>
+              </div>
+            </div>
+
+            <div class="extract-progress-track">
+              <div class="extract-progress-fill" id="driveProgressFill" style="width: 28%;"></div>
+            </div>
+          </div>
+
+          <div id="driveErroBox" class="alert-error hidden" role="alert"></div>
+
+          <!-- ÁREA DE RESULTADOS -->
+          <div id="driveResultadosSection" class="hidden">
+            <div class="drive-summary-bar">
+              <span id="driveResumoTexto"></span>
+              <span class="copy-feedback hidden" id="driveCopyFeedback">Copiado para a área de transferência!</span>
+            </div>
+
+            <div id="driveHistoricoAviso" class="alert-warn hidden" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+              <span id="driveHistoricoTexto"></span>
+              <button type="button" class="btn btn-sm btn-secondary" id="btnRevelarHistoricoDrive">Exibir histórico vencido</button>
+            </div>
+
+            <div class="drive-results-stack" id="driveCardsList"></div>
+          </div>
+        </section>
+
       </div>
     </main>
   </div>
@@ -2488,10 +3005,12 @@
         pcom: document.getElementById("view-pcom"),
         calc: document.getElementById("view-calc"),
         decodificador: document.getElementById("view-decodificador"),
+        drive: document.getElementById("view-drive"),
       };
       const badgePcomSidebar = document.getElementById("badgePcomSidebar");
       const badgeCalcSidebar = document.getElementById("badgeCalcSidebar");
       const badgeDecodSidebar = document.getElementById("badgeDecodSidebar");
+      const badgeDriveSidebar = document.getElementById("badgeDriveSidebar");
 
       const formAnalisar = document.getElementById("formAnalisar");
       const btnAnalisarPdf = document.getElementById("btnAnalisarPdf");
@@ -3294,7 +3813,40 @@
         sincronizarDestaqueCalculadora(selectTipo.value);
         sincronizarGarantiaZeroKm();
 
-        selectTipo.addEventListener("change", (e) => atualizarModo(e.target.value));
+        const nomeArquivoPptxInput = document.getElementById("NOME_ARQUIVO_PPTX");
+        const seguradoInput = document.getElementById("SEGURADO");
+        const seguradoArqHidden = document.getElementById("SEGURADO_ARQUIVO");
+        const movArqHidden = document.getElementById("MOV_ARQUIVO");
+        let nomePptxEditadoManualmente = false;
+
+        function atualizarSugestaoNomePptx() {
+          if (!nomeArquivoPptxInput || nomePptxEditadoManualmente) return;
+          const segArq = (seguradoArqHidden?.value || "").trim();
+          const movArq = (movArqHidden?.value || "").trim();
+          if (segArq && movArq) return; // Mantém exatamente NOME DO SEGURADO_MOV vindo do PDF
+
+          const segBruto = segArq || (seguradoInput?.value || "").trim();
+          const segLimpo =
+            segBruto && segBruto !== "-"
+              ? segBruto.replace(/[<>:"/\\|?*]+/g, " ").replace(/\s+/g, " ").trim().toUpperCase()
+              : "SEGURADO";
+          const movLimpo = movArq || String(selectTipo.value || "inclusao").toUpperCase();
+          nomeArquivoPptxInput.value = `PCOM_ENDOSSO_${segLimpo}_${movLimpo}`;
+        }
+
+        if (nomeArquivoPptxInput) {
+          nomeArquivoPptxInput.addEventListener("input", () => {
+            nomePptxEditadoManualmente = true;
+          });
+        }
+        if (seguradoInput) {
+          seguradoInput.addEventListener("input", atualizarSugestaoNomePptx);
+        }
+
+        selectTipo.addEventListener("change", (e) => {
+          atualizarModo(e.target.value);
+          atualizarSugestaoNomePptx();
+        });
         [dtInicioInput, dtCotacaoInput, dtFimInput].forEach((el) => {
           el.addEventListener("change", () => recalcularVigencia(selectTipo.value));
         });
@@ -3484,6 +4036,7 @@
         if (!arquivo) return;
 
         const formData = new FormData(formAnalisar);
+        formData.set("nomeArquivoPdf", arquivo.name);
         iniciarAnimacaoExtracao(arquivo.name);
 
         try {
@@ -3756,6 +4309,636 @@
           boxCandidatos.classList.add("hidden");
           boxErro.classList.add("hidden");
           renderizarTabelaDecod();
+        });
+      }
+
+      // ===== 8.4. NORMALIZAÇÃO RÁPIDA DE MARCA (VW / M.B) E FRANQUIA NA TELA =====
+      document.addEventListener(
+        "blur",
+        (e) => {
+          const el = e.target;
+          if (!el || el.tagName !== "INPUT") return;
+
+          const campo = el.getAttribute("data-campo");
+          const nome = el.getAttribute("name");
+
+          if (campo === "MARCA") {
+            const str = String(el.value || "").trim();
+            if (/^volkswagen$/i.test(str)) {
+              el.value = "VW";
+            } else if (/mercede[sz](?:[\s-]*benz)?|\bm\.?\s*-?\s*benz\b|^m\.?b\.?$/i.test(str)) {
+              el.value = "M.B";
+            }
+          } else if (campo === "FRANQUIA_CASCO" || nome === "FRANQUIA_BLINDAGEM") {
+            const str = String(el.value || "").trim();
+            if (!str || str === "-") return;
+            const matchComCifrao = str.match(/R\$\s*([\d.]+(?:,\d{1,2})?|\d+(?:\.\d{1,2})?)/i);
+            const semPct = str.replace(/\d+(?:[.,]\d+)?\s*%/g, " ");
+            const matchNum =
+              matchComCifrao ||
+              semPct.match(/(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+,\d{1,2}|\d+)/);
+            if (matchNum) {
+              const num = parseNumeroBR(matchNum[1]);
+              if (num > 0) {
+                const fmt = formatarMoedaBR(num);
+                el.value = nome === "FRANQUIA_BLINDAGEM" ? fmt.replace(/,00$/, "") : fmt;
+              }
+            }
+          }
+        },
+        true
+      );
+
+      // ===== 8.5. BUSCA DE PRÊMIO NA APÓLICE VIGENTE (GOOGLE DRIVE) =====
+      const formBuscarDrive = document.getElementById("formBuscarDrive");
+      if (formBuscarDrive) {
+        const driveStatusDot = document.getElementById("driveStatusDot");
+        const driveStatusText = document.getElementById("driveStatusText");
+        const btnRecarregarPastasDrive = document.getElementById("btnRecarregarPastasDrive");
+        const btnToggleConfigDrive = document.getElementById("btnToggleConfigDrive");
+        const driveConfigDrawer = document.getElementById("driveConfigDrawer");
+        const driveClientEmailCode = document.getElementById("driveClientEmailCode");
+        const btnCopiarEmailService = document.getElementById("btnCopiarEmailService");
+        const driveFolderOverride = document.getElementById("driveFolderOverride");
+        const driveApiKeyOverride = document.getElementById("driveApiKeyOverride");
+        const btnSalvarTestarDrive = document.getElementById("btnSalvarTestarDrive");
+
+        const driveSeguradoSelect = document.getElementById("driveSeguradoSelect");
+        const driveFiltroSegurado = document.getElementById("driveFiltroSegurado");
+        const driveCodigo = document.getElementById("driveCodigo");
+        const driveCodigoBadge = document.getElementById("driveCodigoBadge");
+        const driveIncluirVencidas = document.getElementById("driveIncluirVencidas");
+        const btnBuscarPremioDrive = document.getElementById("btnBuscarPremioDrive");
+
+        const driveLoadingCard = document.getElementById("driveLoadingCard");
+        const driveLoadingTitle = document.getElementById("driveLoadingTitle");
+        const driveLoadingPlatePill = document.getElementById("driveLoadingPlatePill");
+        const driveLoadingTimer = document.getElementById("driveLoadingTimer");
+        const driveProgressFill = document.getElementById("driveProgressFill");
+
+        const driveErroBox = document.getElementById("driveErroBox");
+        const driveResultadosSection = document.getElementById("driveResultadosSection");
+        const driveResumoTexto = document.getElementById("driveResumoTexto");
+        const driveCopyFeedback = document.getElementById("driveCopyFeedback");
+        const driveHistoricoAviso = document.getElementById("driveHistoricoAviso");
+        const driveHistoricoTexto = document.getElementById("driveHistoricoTexto");
+        const btnRevelarHistoricoDrive = document.getElementById("btnRevelarHistoricoDrive");
+        const driveCardsList = document.getElementById("driveCardsList");
+
+        let listaSeguradosDrive = [];
+        let pastasDriveCarregadas = false;
+        let buscaDriveEmAndamento = false;
+        let driveTimerInterval = null;
+        let driveStepTimers = [];
+        let ultimosResultadosAtivos = [];
+        let ultimosResultadosOcultos = [];
+
+        try {
+          const salvoFolder = localStorage.getItem("drive_folder_override");
+          if (salvoFolder && driveFolderOverride) {
+            driveFolderOverride.value = salvoFolder;
+          }
+        } catch (_) {}
+
+        function popularSelectSegurados(filtroTexto) {
+          const termo = String(filtroTexto || "")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase()
+            .trim();
+
+          const valorAtual = driveSeguradoSelect.value;
+          driveSeguradoSelect.innerHTML = "";
+
+          const optTodos = document.createElement("option");
+          optTodos.value = "";
+          optTodos.textContent =
+            listaSeguradosDrive.length > 0
+              ? `Todas as subpastas de segurados (${listaSeguradosDrive.length})`
+              : "Todas as subpastas de segurados (busca automática)";
+          driveSeguradoSelect.appendChild(optTodos);
+
+          const filtrados = listaSeguradosDrive.filter((seg) => {
+            if (!termo) return true;
+            const nomeNorm = String(seg.nome || "")
+              .normalize("NFD")
+              .replace(/[\u0300-\u036f]/g, "")
+              .toLowerCase();
+            return nomeNorm.includes(termo);
+          });
+
+          filtrados.forEach((seg) => {
+            const opt = document.createElement("option");
+            opt.value = seg.id;
+            opt.textContent = seg.nome;
+            driveSeguradoSelect.appendChild(opt);
+          });
+
+          if (
+            valorAtual &&
+            Array.from(driveSeguradoSelect.options).some((o) => o.value === valorAtual)
+          ) {
+            driveSeguradoSelect.value = valorAtual;
+          } else if (termo && filtrados.length === 1) {
+            driveSeguradoSelect.value = filtrados[0].id;
+          }
+        }
+
+        async function carregarSubpastasDrive(forcarRefresh) {
+          driveStatusDot.className = "drive-status-dot pending";
+          driveStatusText.textContent = "Consultando subpastas de segurados no Google Drive...";
+          btnRecarregarPastasDrive.disabled = true;
+
+          try {
+            const params = new URLSearchParams();
+            if (forcarRefresh) params.set("refresh", "1");
+            const folderExtra = (driveFolderOverride.value || "").trim();
+            if (folderExtra) params.set("folderId", folderExtra);
+
+            const resp = await fetch(`/api/drive/segurados?${params.toString()}`);
+            const data = await resp.json().catch(() => ({}));
+
+            if (data.clientEmail) {
+              driveClientEmailCode.textContent = data.clientEmail;
+            }
+
+            if (resp.ok && data.ok && data.configurado) {
+              listaSeguradosDrive = Array.isArray(data.segurados) ? data.segurados : [];
+              pastasDriveCarregadas = true;
+              popularSelectSegurados(driveFiltroSegurado.value);
+
+              driveStatusDot.className = "drive-status-dot connected";
+              driveStatusText.innerHTML =
+                `Conectado à pasta <strong>${escapeHtml(data.rootFolderName || "Apólices")}</strong> • ` +
+                `<strong>${listaSeguradosDrive.length}</strong> subpasta(s) de segurados disponíveis.`;
+
+              if (badgeDriveSidebar) {
+                badgeDriveSidebar.className = "nav-badge ready";
+                badgeDriveSidebar.textContent = String(listaSeguradosDrive.length || "OK");
+              }
+            } else {
+              driveStatusDot.className = data.erro
+                ? "drive-status-dot error"
+                : "drive-status-dot pending";
+              driveStatusText.textContent =
+                data.erro ||
+                data.mensagem ||
+                "Configure GOOGLE_DRIVE_FOLDER_ID e a Conta de Serviço para listar as subpastas.";
+              driveConfigDrawer.classList.remove("hidden");
+            }
+          } catch (err) {
+            driveStatusDot.className = "drive-status-dot error";
+            driveStatusText.textContent = `Falha ao conectar ao Drive: ${err.message}`;
+          } finally {
+            btnRecarregarPastasDrive.disabled = false;
+          }
+        }
+
+        const btnNavDrive = document.getElementById("navBtnDrive");
+        if (btnNavDrive) {
+          btnNavDrive.addEventListener("click", () => {
+            if (!pastasDriveCarregadas) {
+              carregarSubpastasDrive(false);
+            }
+          });
+        }
+        document.addEventListener("click", (e) => {
+          const gotoDrive = e.target.closest('[data-goto-tab="drive"]');
+          if (gotoDrive) {
+            if (!pastasDriveCarregadas) {
+              carregarSubpastasDrive(false);
+            }
+            if (!driveCodigo.value.trim()) {
+              const rows = Array.from(document.querySelectorAll("#listaItensContainer [data-item-row]"));
+              const rowSaindo =
+                rows.find((r) => (r.querySelector('[data-campo="MOTIVO"]')?.value || "").trim() === "Subs.Sai") ||
+                rows[0];
+              if (rowSaindo) {
+                const placaItem = (rowSaindo.querySelector('[data-campo="PLACA"]')?.value || "").trim();
+                const chassiItem = (rowSaindo.querySelector('[data-campo="CHASSI"]')?.value || "").trim();
+                const candidato =
+                  placaItem && placaItem !== "-" && placaItem !== "A/C"
+                    ? placaItem
+                    : chassiItem && chassiItem !== "-"
+                      ? chassiItem
+                      : "";
+                if (candidato) {
+                  driveCodigo.value = candidato;
+                  driveCodigo.dispatchEvent(new Event("input"));
+                }
+              }
+            }
+          }
+        });
+
+        btnRecarregarPastasDrive.addEventListener("click", () => {
+          carregarSubpastasDrive(true);
+        });
+
+        btnToggleConfigDrive.addEventListener("click", () => {
+          driveConfigDrawer.classList.toggle("hidden");
+        });
+
+        btnCopiarEmailService.addEventListener("click", () => {
+          const txt = (driveClientEmailCode.textContent || "").trim();
+          if (!txt || txt.includes("Não detectado")) return;
+          copiarTextoSeguro(txt, () => {
+            const original = btnCopiarEmailService.textContent;
+            btnCopiarEmailService.textContent = "Copiado!";
+            setTimeout(() => {
+              btnCopiarEmailService.textContent = original;
+            }, 2000);
+          });
+        });
+
+        btnSalvarTestarDrive.addEventListener("click", () => {
+          try {
+            localStorage.setItem(
+              "drive_folder_override",
+              (driveFolderOverride.value || "").trim()
+            );
+          } catch (_) {}
+          carregarSubpastasDrive(true);
+        });
+
+        driveFiltroSegurado.addEventListener("input", () => {
+          popularSelectSegurados(driveFiltroSegurado.value);
+        });
+
+        driveCodigo.addEventListener("input", () => {
+          const limpo = driveCodigo.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+          if (/^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(limpo)) {
+            driveCodigoBadge.textContent = "Placa detectada";
+            driveCodigoBadge.classList.add("detected");
+          } else if (/^[A-Z0-9]{17}$/.test(limpo)) {
+            driveCodigoBadge.textContent = "Chassi detectado";
+            driveCodigoBadge.classList.add("detected");
+          } else {
+            driveCodigoBadge.textContent = limpo ? `${limpo.length} caracteres` : "Aguardando";
+            driveCodigoBadge.classList.remove("detected");
+          }
+        });
+
+        function pararLoadingDrive() {
+          if (driveTimerInterval) {
+            clearInterval(driveTimerInterval);
+            driveTimerInterval = null;
+          }
+          driveStepTimers.forEach((t) => clearTimeout(t));
+          driveStepTimers = [];
+          driveLoadingCard.classList.add("hidden");
+        }
+
+        function iniciarLoadingDrive(codigoFmt) {
+          pararLoadingDrive();
+          let seg = 0;
+          driveLoadingPlatePill.textContent = codigoFmt;
+          driveLoadingTimer.textContent = "00:00";
+          driveLoadingTitle.textContent = "Pesquisando veículo nas subpastas do Google Drive...";
+          driveProgressFill.style.width = "26%";
+          driveLoadingCard.classList.remove("hidden");
+
+          driveTimerInterval = setInterval(() => {
+            seg += 1;
+            driveLoadingTimer.textContent = formatarTempo(seg);
+          }, 1000);
+
+          driveStepTimers.push(
+            setTimeout(() => {
+              if (buscaDriveEmAndamento) {
+                driveLoadingTitle.textContent = "Lendo PDFs candidatos e validando datas de vigência...";
+                driveProgressFill.style.width = "58%";
+              }
+            }, 1400)
+          );
+          driveStepTimers.push(
+            setTimeout(() => {
+              if (buscaDriveEmAndamento) {
+                driveLoadingTitle.textContent = "Extraindo prêmio individual de Casco e RCF do item...";
+                driveProgressFill.style.width = "84%";
+              }
+            }, 3600)
+          );
+        }
+
+        function enviarPremioParaSubstituicao(valorMonetario, descricaoOrigem) {
+          if (!valorMonetario || valorMonetario === "-") return;
+
+          subPremioSaindo.value = valorMonetario;
+          if (hintItemSaindo) {
+            hintItemSaindo.textContent = descricaoOrigem;
+          }
+
+          if (cardSubCasco && cardSubCasco.classList.contains("collapsed")) {
+            cardSubCasco.classList.remove("collapsed");
+            const btnToggle = cardSubCasco.querySelector(".calc-toggle-btn");
+            if (btnToggle) {
+              btnToggle.setAttribute("aria-expanded", "true");
+              const lbl = btnToggle.querySelector(".calc-toggle-label");
+              if (lbl) lbl.textContent = "Minimizar";
+            }
+          }
+
+          calcModificadaManualmente = true;
+          recalcularCalculos();
+          ativarAba("calc");
+
+          setTimeout(() => {
+            if (cardSubCasco) {
+              cardSubCasco.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+            subPremioSaindo.focus();
+          }, 120);
+        }
+
+        function montarTextoCopiaItemDrive(r) {
+          const linhas = [
+            `Segurado: ${r.segurado} (Pasta: ${r.subpastaSegurado})`,
+            `Documento: ${r.tipoDocumento} (${r.statusVigencia}) — ${r.companhia}`,
+            `Apólice: ${r.numeroApolice}${r.numeroEndosso !== "-" ? ` | Endosso: ${r.numeroEndosso}` : ""}`,
+            `Vigência: ${r.dataInicioVigencia} a ${r.dataFimVigencia}`,
+            `Veículo: Item ${r.item} • ${r.marca} ${r.modelo} (${r.anoModelo}) • Placa ${r.placa} • Chassi ${r.chassi}`,
+            `FIPE: ${r.valorFipe !== "-" ? `R$ ${r.valorFipe}` : "-"} | Franquia Casco: ${r.franquiaCasco !== "-" ? `R$ ${r.franquiaCasco}` : "-"}`,
+            `Prêmio Casco: ${r.premioCasco !== "-" ? `R$ ${r.premioCasco}` : "-"}`,
+            `Prêmio RCF-V: ${r.premioRcf !== "-" ? `R$ ${r.premioRcf}` : "-"}`,
+            `Prêmio Líquido do Item: ${r.premioLiquidoItem !== "-" ? `R$ ${r.premioLiquidoItem}` : "-"} (${r.periodoPremio})`,
+          ];
+          if (r.ehProRata && (r.premioCascoAnualizado !== "-" || r.premioLiquidoAnualizado !== "-")) {
+            linhas.push(
+              `Equivalente Anual (365d): Casco ${r.premioCascoAnualizado !== "-" ? `R$ ${r.premioCascoAnualizado}` : "-"} | Líquido ${r.premioLiquidoAnualizado !== "-" ? `R$ ${r.premioLiquidoAnualizado}` : "-"}`
+            );
+          }
+          linhas.push(`Arquivo Drive: ${r.arquivoNome}`);
+          return linhas.join("\n");
+        }
+
+        function renderizarCardsDrive(lista) {
+          driveCardsList.innerHTML = "";
+
+          if (!Array.isArray(lista) || lista.length === 0) {
+            return;
+          }
+
+          lista.forEach((r, idx) => {
+            const card = document.createElement("article");
+            const classeCard =
+              r.codigoStatus === "vigente"
+                ? "is-vigente"
+                : r.codigoStatus === "excluido"
+                  ? "is-excluido"
+                  : r.codigoStatus === "vencida"
+                    ? "is-vencida"
+                    : "";
+            card.className = `drive-result-card ${classeCard}`.trim();
+
+            const mostrarBoxAnualizado =
+              r.ehProRata &&
+              (r.premioCascoAnualizado !== "-" || r.premioLiquidoAnualizado !== "-");
+
+            const diasInfo =
+              r.codigoStatus === "vigente" && r.diasRestantesHoje > 0
+                ? ` (${r.diasRestantesHoje}d restantes)`
+                : r.diasVigenciaDocumento
+                  ? ` (${r.diasVigenciaDocumento}d)`
+                  : "";
+
+            const alertaHtml = r.alertaExclusaoPosterior
+              ? `<div class="drive-alert-exclusao">${escapeHtml(r.alertaExclusaoPosterior)}</div>`
+              : "";
+
+            const valorAnualDisplay =
+              r.premioCascoAnualizado !== "-"
+                ? `R$ ${escapeHtml(r.premioCascoAnualizado)}`
+                : `R$ ${escapeHtml(r.premioLiquidoAnualizado)}`;
+            const subAnualDisplay =
+              r.premioCascoAnualizado !== "-"
+                ? "Casco Anualizado (365d)"
+                : "Líquido Anualizado (365d)";
+
+            const boxAnualHtml = mostrarBoxAnualizado
+              ? `<div class="result-box accent">
+                  <span>${escapeHtml(subAnualDisplay)}</span>
+                  <strong>${valorAnualDisplay}</strong>
+                </div>`
+              : "";
+
+            const apoliceEndossoTxt =
+              r.numeroEndosso && r.numeroEndosso !== "-"
+                ? `${r.numeroApolice} / End. ${r.numeroEndosso}`
+                : r.numeroApolice;
+
+            const btnSubstituicaoHtml =
+              r.valorSugeridoSubstituicao && r.valorSugeridoSubstituicao !== "-"
+                ? `<button type="button" class="btn btn-sm" data-usar-sub="${idx}">
+                    Usar ${escapeHtml(r.rotuloSugeridoSubstituicao)} na Substituição →
+                  </button>`
+                : "";
+
+            const btnProRataBrutoHtml =
+              r.ehProRata &&
+              r.premioCasco !== "-" &&
+              r.premioCascoAnualizado !== "-" &&
+              r.premioCasco !== r.premioCascoAnualizado
+                ? `<button type="button" class="btn btn-sm btn-secondary" data-usar-bruto="${idx}">
+                    Usar Casco Pró-rata (R$ ${escapeHtml(r.premioCasco)})
+                  </button>`
+                : "";
+
+            card.innerHTML = `
+              <div class="drive-card-top">
+                <div class="drive-card-title-group">
+                  <div class="drive-badges-row">
+                    <span class="drive-status-pill ${escapeHtml(r.codigoStatus)}">${escapeHtml(r.statusVigencia)}</span>
+                    <span class="drive-doc-pill">${escapeHtml(r.tipoDocumento)}</span>
+                    <span class="drive-folder-pill" title="Subpasta no Google Drive">${escapeHtml(r.caminhoPasta)}</span>
+                  </div>
+                  <h3 class="drive-segurado-heading">${escapeHtml(r.segurado)}</h3>
+                  <span class="drive-file-sub">${escapeHtml(r.arquivoNome)}</span>
+                </div>
+                <a href="${escapeHtml(r.arquivoLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary" style="text-decoration:none;">
+                  Abrir PDF no Drive ↗
+                </a>
+              </div>
+
+              ${alertaHtml}
+
+              <div class="drive-meta-grid">
+                <div class="drive-meta-item">
+                  <span>Companhia / Apólice</span>
+                  <strong>${escapeHtml(r.companhia)}</strong>
+                  <code>${escapeHtml(apoliceEndossoTxt)}</code>
+                </div>
+                <div class="drive-meta-item">
+                  <span>Vigência</span>
+                  <strong>${escapeHtml(r.dataInicioVigencia)} até ${escapeHtml(r.dataFimVigencia)}</strong>
+                  <code>${escapeHtml(r.periodoPremio + diasInfo)}</code>
+                </div>
+                <div class="drive-meta-item">
+                  <span>Veículo (Item ${escapeHtml(r.item)})</span>
+                  <strong>${escapeHtml(r.marca)} ${escapeHtml(r.modelo)}</strong>
+                  <code>Placa ${escapeHtml(r.placa)} • Ano ${escapeHtml(r.anoModelo)}</code>
+                </div>
+                <div class="drive-meta-item">
+                  <span>Chassi / FIPE / Franquia</span>
+                  <code>${escapeHtml(r.chassi)}</code>
+                  <strong>FIPE: ${r.valorFipe !== "-" ? `R$ ${escapeHtml(r.valorFipe)}` : "-"} • Franq: ${r.franquiaCasco !== "-" ? `R$ ${escapeHtml(r.franquiaCasco)}` : "-"}</strong>
+                </div>
+              </div>
+
+              <div class="drive-premium-grid ${mostrarBoxAnualizado ? "has-anualizado" : ""}">
+                <div class="result-box">
+                  <span>Prêmio Casco (Item)</span>
+                  <strong>${r.premioCasco !== "-" ? `R$ ${escapeHtml(r.premioCasco)}` : "—"}</strong>
+                </div>
+                <div class="result-box">
+                  <span>Prêmio RCF-V (Item)</span>
+                  <strong>${r.premioRcf !== "-" ? `R$ ${escapeHtml(r.premioRcf)}` : "—"}</strong>
+                </div>
+                <div class="result-box ${mostrarBoxAnualizado ? "" : "accent"}">
+                  <span>Prêmio Líquido Total (Item)</span>
+                  <strong>${
+                    r.premioLiquidoItem !== "-"
+                      ? `R$ ${escapeHtml(r.premioLiquidoItem)}`
+                      : r.premioTotalComIofItem !== "-"
+                        ? `R$ ${escapeHtml(r.premioTotalComIofItem)} (c/ IOF)`
+                        : "—"
+                  }</strong>
+                </div>
+                ${boxAnualHtml}
+              </div>
+
+              <div class="drive-card-footer">
+                <span class="drive-obs-text">${
+                  r.observacao
+                    ? escapeHtml(r.observacao)
+                    : r.premioOutros && r.premioOutros !== "-"
+                      ? `Demais coberturas do item: R$ ${escapeHtml(r.premioOutros)}`
+                      : "Valores extraídos diretamente do item na apólice."
+                }</span>
+                <div class="drive-card-actions">
+                  ${btnSubstituicaoHtml}
+                  ${btnProRataBrutoHtml}
+                  <button type="button" class="btn btn-sm btn-secondary" data-copiar-drive="${idx}">
+                    Copiar resumo
+                  </button>
+                </div>
+              </div>
+            `;
+
+            driveCardsList.appendChild(card);
+          });
+
+          driveCardsList.querySelectorAll("[data-usar-sub]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const r = lista[Number(btn.getAttribute("data-usar-sub"))];
+              if (!r) return;
+              enviarPremioParaSubstituicao(
+                r.valorSugeridoSubstituicao,
+                `Drive (${r.subpastaSegurado}): ${r.rotuloSugeridoSubstituicao} • Placa ${r.placa}`
+              );
+            });
+          });
+
+          driveCardsList.querySelectorAll("[data-usar-bruto]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const r = lista[Number(btn.getAttribute("data-usar-bruto"))];
+              if (!r) return;
+              enviarPremioParaSubstituicao(
+                r.premioCasco,
+                `Drive (${r.subpastaSegurado}): Casco Pró-rata • Placa ${r.placa}`
+              );
+            });
+          });
+
+          driveCardsList.querySelectorAll("[data-copiar-drive]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const r = lista[Number(btn.getAttribute("data-copiar-drive"))];
+              if (!r) return;
+              copiarTextoSeguro(montarTextoCopiaItemDrive(r), () => {
+                driveCopyFeedback.classList.remove("hidden");
+                setTimeout(() => driveCopyFeedback.classList.add("hidden"), 2500);
+              });
+            });
+          });
+        }
+
+        btnRevelarHistoricoDrive.addEventListener("click", () => {
+          const combinados = [...ultimosResultadosAtivos, ...ultimosResultadosOcultos];
+          driveHistoricoAviso.classList.add("hidden");
+          renderizarCardsDrive(combinados);
+        });
+
+        formBuscarDrive.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          if (buscaDriveEmAndamento) return;
+
+          const codigoLimpo = driveCodigo.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+          if (!codigoLimpo) return;
+
+          buscaDriveEmAndamento = true;
+          btnBuscarPremioDrive.disabled = true;
+          btnBuscarPremioDrive.textContent = "Buscando no Drive...";
+          driveErroBox.classList.add("hidden");
+          driveResultadosSection.classList.add("hidden");
+          driveHistoricoAviso.classList.add("hidden");
+
+          iniciarLoadingDrive(codigoLimpo);
+
+          try {
+            const resp = await fetch("/api/drive/buscar-premio", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                codigo: codigoLimpo,
+                seguradoId: driveSeguradoSelect.value,
+                incluirVencidas: driveIncluirVencidas.checked,
+                folderId: (driveFolderOverride.value || "").trim(),
+                apiKey: (driveApiKeyOverride.value || "").trim(),
+              }),
+            });
+
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok || !data.ok) {
+              throw new Error(
+                data.erro || `Falha ao consultar o Google Drive (HTTP ${resp.status}).`
+              );
+            }
+
+            ultimosResultadosAtivos = Array.isArray(data.resultados) ? data.resultados : [];
+            ultimosResultadosOcultos = Array.isArray(data.historicoOculto)
+              ? data.historicoOculto
+              : [];
+
+            const segTxt = data.tempoMs ? ` em ${(data.tempoMs / 1000).toFixed(1)}s` : "";
+            driveResumoTexto.innerHTML =
+              `Consulta concluída para <strong>${escapeHtml(data.codigoConsultado)}</strong>: ` +
+              `<strong>${ultimosResultadosAtivos.length}</strong> registro(s) ativo(s) encontrado(s) ` +
+              `(${data.arquivosVerificados || 0} PDF(s) inspecionado(s)${escapeHtml(segTxt)}).`;
+
+            if (ultimosResultadosAtivos.length === 0 && data.mensagemVazio) {
+              driveHistoricoTexto.textContent = data.mensagemVazio;
+              btnRevelarHistoricoDrive.classList.toggle(
+                "hidden",
+                ultimosResultadosOcultos.length === 0
+              );
+              driveHistoricoAviso.classList.remove("hidden");
+            } else if (ultimosResultadosOcultos.length > 0) {
+              driveHistoricoTexto.textContent = `Há também ${ultimosResultadosOcultos.length} documento(s) vencido(s) ou cotação oculto(s) para este veículo.`;
+              btnRevelarHistoricoDrive.classList.remove("hidden");
+              driveHistoricoAviso.classList.remove("hidden");
+            }
+
+            renderizarCardsDrive(ultimosResultadosAtivos);
+            driveResultadosSection.classList.remove("hidden");
+          } catch (err) {
+            driveErroBox.textContent = err.message;
+            driveErroBox.classList.remove("hidden");
+          } finally {
+            buscaDriveEmAndamento = false;
+            pararLoadingDrive();
+            btnBuscarPremioDrive.disabled = false;
+            btnBuscarPremioDrive.textContent = "Buscar prêmio na apólice";
+          }
         });
       }
 
