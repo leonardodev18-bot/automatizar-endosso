@@ -1974,8 +1974,9 @@
     };
     const diasRestInicial = temDados ? calc.diasRestantes : "";
     const fipeInicial = temDados ? (calc.fipeBase || "0,00") : "";
-    const premioCascoInicial = temDados ? (calc.premioCascoBase || "0,00") : "";
-    const premioRcfInicial = temDados ? (calc.premioRcfBase || "0,00") : "";
+    const premioAVistaLimpo = temDados && dados.PREMIO_A_VISTA && dados.PREMIO_A_VISTA !== "-" ? dados.PREMIO_A_VISTA : "";
+    const premioCascoInicial = temDados ? (premioAVistaLimpo || calc.premioCascoBase || "0,00") : "";
+    const premioRcfInicial = temDados ? (premioAVistaLimpo || calc.premioRcfBase || "0,00") : "";
     const premioSaindoInicial = temDados ? (calc.premioItemSaindoBase || "0,00") : "";
     const fipeVeioZero = temDados && (fipeInicial === "0,00" || fipeInicial === "" || fipeInicial === "-");
     const dataInicialIso = temDados ? brParaIso(dados.DATA_COTACAO) : "";
@@ -2453,8 +2454,9 @@
                 diasAno: calc.diasAno || 365,
                 qtdVeiculos: calc.qtdVeiculos || 1,
                 fipeBase: calc.fipeBase || "0,00",
-                premioCascoBase: calc.premioCascoBase || "0,00",
-                premioRcfBase: calc.premioRcfBase || "0,00",
+                premioAVista: dados.PREMIO_A_VISTA || "",
+                premioCascoBase: (dados.PREMIO_A_VISTA && dados.PREMIO_A_VISTA !== "-") ? dados.PREMIO_A_VISTA : (calc.premioCascoBase || "0,00"),
+                premioRcfBase: (dados.PREMIO_A_VISTA && dados.PREMIO_A_VISTA !== "-") ? dados.PREMIO_A_VISTA : (calc.premioRcfBase || "0,00"),
                 premioItemSaindoBase: calc.premioItemSaindoBase || "0,00",
                 origemPremioCasco: calc.origemPremioCasco || "Extraído do PDF",
                 origemPremioRcf: calc.origemPremioRcf || "Extraído do PDF",
@@ -3841,6 +3843,17 @@
         }
         if (seguradoInput) {
           seguradoInput.addEventListener("input", atualizarSugestaoNomePptx);
+        }
+
+        const premioAVistaInput = document.getElementById("PREMIO_A_VISTA");
+        if (premioAVistaInput) {
+          premioAVistaInput.addEventListener("input", () => {
+            const valLimpo = premioAVistaInput.value.replace(/R\$\s*/gi, "").trim();
+            incPremio.value = valLimpo;
+            subPremio.value = valLimpo;
+            rcfPremio.value = valLimpo;
+            recalcularCalculos();
+          });
         }
 
         selectTipo.addEventListener("change", (e) => {

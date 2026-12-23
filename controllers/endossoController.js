@@ -1647,35 +1647,22 @@ function montarDadosCalculos(dados, tipoNormalizado, diasRestantes) {
   const itemBase = itensEntrando[0] || dados.itens[0] || criarItemVazio();
   const fipeNum = parseNumeroBR(itemBase.VALOR_FIPE);
 
-  const premioLiquidoNum = parseNumeroBR(dados.PREMIO_LIQUIDO);
   const premioAvistaNum = parseNumeroBR(dados.PREMIO_A_VISTA);
-  const premioCascoNum = parseNumeroBR(dados.PREMIO_CASCO);
-  const premioRcfNum = parseNumeroBR(dados.PREMIO_RCF);
+  const premioLiquidoNum = parseNumeroBR(dados.PREMIO_LIQUIDO);
   const premioItemSaindoNum = parseNumeroBR(dados.PREMIO_ITEM_SAINDO);
 
-  let premioGeralBase = 0;
-  let origemGeral = "Prêmio à vista do PDF";
-  if (premioLiquidoNum > 0) {
-    premioGeralBase = premioLiquidoNum;
-    origemGeral = "Prêmio líquido do PDF";
-  } else if (premioAvistaNum > 0) {
-    premioGeralBase = premioAvistaNum;
+  // Prioriza sempre o valor "À Vista (sem R$)" exibido na tela de formatação do PCOM
+  let premioEndossoBase = 0;
+  let origemPremio = "Prêmio à vista (sem R$) do PCOM";
+
+  if (premioAvistaNum > 0) {
+    premioEndossoBase = premioAvistaNum;
+  } else if (premioLiquidoNum > 0) {
+    premioEndossoBase = premioLiquidoNum;
+    origemPremio = "Prêmio líquido do PDF (À Vista não encontrado)";
   }
 
-  let premioCascoBase = premioGeralBase;
-  let origemPremioCasco = `${origemGeral} (ajuste se o PDF separar Casco/RCF)`;
-  if (premioCascoNum > 0) {
-    premioCascoBase = premioCascoNum;
-    origemPremioCasco = "Prêmio de Casco extraído do PDF";
-  }
-
-  let premioRcfBase = premioGeralBase;
-  let origemPremioRcf = `${origemGeral} (ajuste se o PDF separar Casco/RCF)`;
-  if (premioRcfNum > 0) {
-    premioRcfBase = premioRcfNum;
-    origemPremioRcf = "Prêmio de RCF extraído do PDF";
-  }
-
+  const premioBaseFormatado = formatarMoedaBR(premioEndossoBase);
   const origemItemSaindo =
     premioItemSaindoNum > 0
       ? "Extraído do PDF"
@@ -1686,10 +1673,10 @@ function montarDadosCalculos(dados, tipoNormalizado, diasRestantes) {
     diasAno: 365,
     qtdVeiculos: Math.max(1, itensEntrando.length || dados.itens.length || 1),
     fipeBase: fipeNum > 0 ? formatarMoedaBR(fipeNum) : "0,00",
-    premioCascoBase: formatarMoedaBR(premioCascoBase),
-    origemPremioCasco,
-    premioRcfBase: formatarMoedaBR(premioRcfBase),
-    origemPremioRcf,
+    premioCascoBase: premioBaseFormatado,
+    origemPremioCasco: origemPremio,
+    premioRcfBase: premioBaseFormatado,
+    origemPremioRcf: origemPremio,
     premioItemSaindoBase: formatarMoedaBR(premioItemSaindoNum),
     origemItemSaindo,
   };
@@ -1708,6 +1695,7 @@ function aplicarRegrasPorTipo(dados, tipoNormalizado) {
   dados.CASCO = formatarCasco(dados.CASCO);
   const semCasco = isSemCascoRCF(dados.CASCO);
   dados.TIPO_ADICIONAL = normalizarTipoAdicional(dados.TIPO_ADICIONAL);
+  dados.PREMIO_A_VISTA = formatarValorFipe(dados.PREMIO_A_VISTA);
   dados.PREMIO_LIQUIDO = formatarValorFipe(dados.PREMIO_LIQUIDO);
   dados.PREMIO_CASCO = formatarValorFipe(dados.PREMIO_CASCO);
   dados.PREMIO_RCF = formatarValorFipe(dados.PREMIO_RCF);
