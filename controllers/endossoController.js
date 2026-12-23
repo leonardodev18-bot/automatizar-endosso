@@ -1,6 +1,8 @@
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const crypto = require("crypto");
+const { execFile } = require("child_process");
 const pdfParse = require("pdf-parse");
 const PizZip = require("pizzip");
 const Docxtemplater = require("docxtemplater");
@@ -39,10 +41,127 @@ const CAMPOS_COBERTURAS = [
 
 // Cache em memória (últimos 30 PDFs) e controle de modelos em runtime
 const MAX_CACHE_PDF = 30;
+const MAX_CACHE_PPTX = 20;
 const cacheExtracao = new Map();
 const cacheNomePorSegurado = new Map();
+const cachePptxGerados = new Map();
 const modelosIndisponiveis = new Set();
 const modelosSemThinkingConfig = new Set();
+
+function isRequisicaoLocal(req) {
+  if (process.env.RENDER) return false;
+  const host = String(req?.hostname || "").toLowerCase();
+  return host === "localhost" || host === "127.0.0.1" || host === "::1";
+}
+
+function salvarPptxGeradoEmMemoria(buffer, nomeBasePptx) {
+  const id = crypto.randomBytes(12).toString("hex");
+  if (cachePptxGerados.size >= MAX_CACHE_PPTX) {
+    const primeira = cachePptxGerados.keys().next().value;
+    cachePptxGerados.delete(primeira);
+  }
+  cachePptxGerados.set(id, {
+    buffer,
+    nomeBasePptx: sanitizarTrechoNomeArquivo(nomeBasePptx) || "PCOM_ENDOSSO",
+    criadoEm: Date.now(),
+  });
+  return id;
+}
+
+function construirBufferPowerPoint(dadosPcom, tipoNormalizado) {
+  const tipoAdicionalNormalizado = normalizarTipoAdicional(
+    dadosPcom.TIPO_ADICIONAL
+  );
+  const camposRender = { ...dadosPcom };
+  camposRender.CASCO = formatarCasco(camposRender.CASCO);
+  const semCasco = isSemCascoRCF(camposRender.CASCO);
+  aplicarFormatacaoCoberturas(camposRender);
+
+  const listaBruta = Array.isArray(camposRender.itens)
+    ? camposRender.itens
+    : camposRender.itens && typeof camposRender.itens === "object"
+      ? Object.values(camposRender.itens)
+      : [criarItemVazio()];
+
+  const listaItens = listaBruta.map((item) =>
+    normalizarItem(item, item.MOTIVO, semCasco)
+  );
+
+  if (possuiItemZeroKm(listaItens)) {
+    camposRender.GARANTIA_0KM = "90 dias";
+  }
+
+  const pptxBuffer = carregarTemplateBuffer(tipoNormalizado);
+  const zip = new PizZip(pptxBuffer);
+
+  garantirLoopItensNoSlide(zip);
+  atualizarCabecalhoAdicionalNoSlide(zip, tipoAdicionalNormalizado);
+  const metricasAntes = obterMetricasTabelaDadosItem(zip);
+
+  const doc = new Docxtemplater(zip, {
+    paragraphLoop: true,
+    linebreaks: true,
+    delimiters: { start: "{{", end: "}}" },
+    nullGetter() {
+      return "";
+    },
+  });
+
+  doc.render({
+    ...camposRender,
+    itens: listaItens,
+  });
+
+  const zipRenderizado = doc.getZip();
+  ajustarPosicaoElementosAbaixo(zipRenderizado, metricasAntes);
+
+  return zipRenderizado.generate({
+    type: "nodebuffer",
+    compression: "DEFLATE",
+  });
+}
+
+function salvarArquivoLocalDisponivel(pastaDestino, nomeBaseSemExt) {
+  const baseLimpa =
+    sanitizarTrechoNomeArquivo(nomeBaseSemExt) || "PCOM_ENDOSSO";
+  for (let tentativa = 1; tentativa <= 30; tentativa++) {
+    const sufixo = tentativa === 1 ? "" : ` (${tentativa})`;
+    const candidato = path.join(pastaDestino, `${baseLimpa}${sufixo}.pptx`);
+    if (!fs.existsSync(candidato)) {
+      return candidato;
+    }
+    try {
+      // Testa se o arquivo existente não está bloqueado pelo PowerPoint
+      const fd = fs.openSync(candidato, "r+");
+      fs.closeSync(fd);
+      return candidato;
+    } catch (_) {
+      // Arquivo aberto/bloqueado no Windows -> tenta próximo sufixo
+    }
+  }
+  return path.join(pastaDestino, `${baseLimpa}_${Date.now()}.pptx`);
+}
+
+function abrirArquivoNoSistemaOperacional(caminhoArquivo) {
+  return new Promise((resolve, reject) => {
+    if (process.platform === "win32") {
+      execFile(
+        "cmd.exe",
+        ["/c", "start", "", caminhoArquivo],
+        { windowsHide: true },
+        (err) => (err ? reject(err) : resolve())
+      );
+    } else if (process.platform === "darwin") {
+      execFile("open", [caminhoArquivo], (err) =>
+        err ? reject(err) : resolve()
+      );
+    } else {
+      execFile("xdg-open", [caminhoArquivo], (err) =>
+        err ? reject(err) : resolve()
+      );
+    }
+  });
+}
 
 function calcularHashBuffer(buffer) {
   return crypto.createHash("sha256").update(buffer).digest("hex");
@@ -1903,6 +2022,7 @@ exports.exibirTelaInicial = (req, res) => {
     dados: null,
     tipoSelecionado: "inclusao",
     erro: null,
+    ehLocal: isRequisicaoLocal(req),
   });
 };
 
@@ -1924,6 +2044,7 @@ exports.analisarPdf = async (req, res) => {
         dados: null,
         tipoSelecionado,
         erro: "Selecione o arquivo PDF da cotação/apólice antes de analisar.",
+        ehLocal: isRequisicaoLocal(req),
       });
     }
 
@@ -1932,6 +2053,7 @@ exports.analisarPdf = async (req, res) => {
         dados: null,
         tipoSelecionado,
         erro: "Informe a GEMINI_API_KEY no arquivo .env ou no campo da tela.",
+        ehLocal: isRequisicaoLocal(req),
       });
     }
 
@@ -1952,13 +2074,26 @@ exports.analisarPdf = async (req, res) => {
       Object.assign(dadosCache, metaNomeCache);
       salvarNomeCacheSegurado(dadosCache.SEGURADO, metaNomeCache);
 
+      const bufferPptxCache = construirBufferPowerPoint(
+        dadosCache,
+        tipoSelecionado
+      );
+      const pptxIdCache = salvarPptxGeradoEmMemoria(
+        bufferPptxCache,
+        metaNomeCache.NOME_ARQUIVO_PPTX
+      );
+      dadosCache.PPTX_ID = pptxIdCache;
+      dadosCache.PPTX_DOWNLOAD_URL = `/baixar-pptx/${pptxIdCache}`;
+      dadosCache.PPTX_OPEN_LOCAL_URL = `/api/abrir-pptx/${pptxIdCache}`;
+
       console.log(
-        `[CACHE] PDF retornado instantaneamente em ${Math.round(performance.now() - tTotal)} ms (${metaNomeCache.NOME_ARQUIVO_PPTX}.pptx).`
+        `[CACHE] PDF + PPTX prontos instantaneamente em ${Math.round(performance.now() - tTotal)} ms (${metaNomeCache.NOME_ARQUIVO_PPTX}.pptx).`
       );
       return res.render("index", {
         dados: dadosCache,
         tipoSelecionado,
         erro: null,
+        ehLocal: isRequisicaoLocal(req),
       });
     }
 
@@ -2261,14 +2396,25 @@ exports.analisarPdf = async (req, res) => {
     salvarNomeCacheSegurado(dados.SEGURADO, metaNome);
 
     salvarNoCache(chaveCache, dados);
+
+    const bufferPptx = construirBufferPowerPoint(dados, tipoSelecionado);
+    const pptxId = salvarPptxGeradoEmMemoria(
+      bufferPptx,
+      dados.NOME_ARQUIVO_PPTX
+    );
+    dados.PPTX_ID = pptxId;
+    dados.PPTX_DOWNLOAD_URL = `/baixar-pptx/${pptxId}`;
+    dados.PPTX_OPEN_LOCAL_URL = `/api/abrir-pptx/${pptxId}`;
+
     console.log(
-      `[TEMPO] Total analisarPdf: ${Math.round(performance.now() - tTotal)} ms | PPTX: ${dados.NOME_ARQUIVO_PPTX}.pptx`
+      `[TEMPO] Total analisarPdf + PPTX: ${Math.round(performance.now() - tTotal)} ms | PPTX: ${dados.NOME_ARQUIVO_PPTX}.pptx`
     );
 
     return res.render("index", {
       dados,
       tipoSelecionado,
       erro: null,
+      ehLocal: isRequisicaoLocal(req),
     });
   } catch (err) {
     console.error("Erro ao analisar PDF:", err);
@@ -2276,6 +2422,7 @@ exports.analisarPdf = async (req, res) => {
       dados: null,
       tipoSelecionado,
       erro: `Falha ao processar o documento: ${err.message}`,
+      ehLocal: isRequisicaoLocal(req),
     });
   }
 };
@@ -2392,6 +2539,74 @@ exports.gerarPowerPoint = (req, res) => {
       dados: null,
       tipoSelecionado,
       erro: `Erro ao preencher o template PowerPoint: ${err.message}`,
+    });
+  }
+};
+
+exports.baixarPowerPointGerado = (req, res) => {
+  const id = String(req.params.id || "").trim();
+  const item = cachePptxGerados.get(id);
+
+  if (!item || !item.buffer) {
+    return res
+      .status(404)
+      .send("Arquivo PCOM expirado na memória do servidor. Analise o PDF novamente.");
+  }
+
+  res.setHeader(
+    "Content-Disposition",
+    montarContentDispositionPptx(item.nomeBasePptx)
+  );
+  res.setHeader(
+    "Content-Type",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+  );
+
+  return res.send(item.buffer);
+};
+
+exports.abrirPowerPointLocal = async (req, res) => {
+  try {
+    if (!isRequisicaoLocal(req)) {
+      return res.status(403).json({
+        ok: false,
+        erro: "A abertura direta do PowerPoint só está disponível quando o sistema roda localmente no computador.",
+      });
+    }
+
+    const id = String(req.params.id || "").trim();
+    const item = cachePptxGerados.get(id);
+
+    if (!item || !item.buffer) {
+      return res.status(404).json({
+        ok: false,
+        erro: "Arquivo PCOM expirado. Analise o PDF novamente.",
+      });
+    }
+
+    const pastaDownloads = path.join(os.homedir(), "Downloads");
+    const pastaDestino = fs.existsSync(pastaDownloads)
+      ? pastaDownloads
+      : os.tmpdir();
+
+    const caminhoFinal = salvarArquivoLocalDisponivel(
+      pastaDestino,
+      item.nomeBasePptx
+    );
+    fs.writeFileSync(caminhoFinal, item.buffer);
+
+    await abrirArquivoNoSistemaOperacional(caminhoFinal);
+
+    return res.json({
+      ok: true,
+      caminho: caminhoFinal,
+      nomeArquivo: path.basename(caminhoFinal),
+    });
+  } catch (err) {
+    console.error("Erro ao abrir PowerPoint localmente:", err);
+    return res.status(500).json({
+      ok: false,
+      erro: `Não foi possível abrir o PowerPoint automaticamente: ${err.message}`,
     });
   }
 };

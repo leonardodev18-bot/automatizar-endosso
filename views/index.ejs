@@ -1875,6 +1875,75 @@
       color: #7dd3fc;
     }
 
+    /* ===== CARD COMPACTO DE PCOM GERADA / DOWNLOAD AUTOMÁTICO ===== */
+    .pcom-ready-card {
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 8% 0%, rgba(16, 185, 129, 0.16), transparent 46%),
+        radial-gradient(circle at 92% 100%, rgba(56, 189, 248, 0.14), transparent 44%),
+        var(--bg-surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      border-radius: var(--radius-lg);
+      padding: 22px 24px;
+      margin-bottom: 22px;
+      box-shadow: 0 14px 36px rgba(2, 6, 23, 0.5), 0 0 0 1px rgba(16, 185, 129, 0.14);
+      animation: slideUpFade 0.28s ease;
+    }
+    .pcom-ready-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .pcom-ready-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    .pcom-ready-filename {
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #a7f3d0;
+      word-break: break-all;
+    }
+    .pcom-ready-meta {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+    .pcom-ready-meta strong {
+      color: var(--text-primary);
+    }
+    .pcom-ready-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pcom-ready-tip {
+      margin: 12px 0 0 0;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(6, 11, 22, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+    .pcom-ready-tip strong {
+      color: #bae6fd;
+    }
+
     /* ===== RESPONSIVO ===== */
     @media (max-width: 1120px) {
       .drive-meta-grid,
@@ -1959,6 +2028,7 @@
     }
 
     const temDados = Boolean(dados);
+    const ehLocalSeguro = typeof ehLocal !== 'undefined' ? Boolean(ehLocal) : false;
     const tipoAdicionalAtual = temDados ? (dados.TIPO_ADICIONAL || 'Blindagem') : 'Blindagem';
     const calc = (temDados && dados.calculos) ? dados.calculos : {
       diasRestantes: "",
@@ -2127,7 +2197,15 @@
               </div>
             </div>
 
-            <button type="submit" class="btn" id="btnAnalisarPdf">Analisar PDF</button>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-top:4px;">
+              <button type="submit" class="btn" id="btnAnalisarPdf">Analisar PDF e Baixar PCOM</button>
+              <% if (ehLocalSeguro) { %>
+                <label class="decod-check" for="checkAbrirLocalPptx" title="Salva na pasta Downloads e abre o PowerPoint automaticamente neste computador">
+                  <input type="checkbox" id="checkAbrirLocalPptx" checked />
+                  Abrir no PowerPoint automaticamente (PC local)
+                </label>
+              <% } %>
+            </div>
           </form>
 
           <!-- PAINEL ESTILIZADO DE EXTRAÇÃO EM ANDAMENTO -->
@@ -2182,7 +2260,7 @@
               </div>
               <div class="extract-step pending" data-step="4">
                 <span class="extract-step-dot">4</span>
-                <span>Montando revisão PCOM</span>
+                <span>Gerando e baixando PCOM (.pptx)</span>
               </div>
             </div>
 
@@ -2203,244 +2281,74 @@
             <% } %>
 
             <% if (temDados) { %>
-              <!-- FORMULÁRIO DE REVISÃO E GERAÇÃO DO PPTX -->
-              <form action="/gerar-pptx" method="POST" id="formGerar">
-                <div class="card">
-                  <div class="card-header">
-                    <h2>2. Cabeçalho e Tipo de Template</h2>
-                  </div>
-
-                  <div class="grid-3">
-                    <div class="field">
-                      <label for="selectTipoRevisao">Alternar Modelo / Template PPTX</label>
-                      <select id="selectTipoRevisao" name="tipoEndosso">
-                        <option value="inclusao" <%= tipoSelecionado === 'inclusao' ? 'selected' : '' %>>Inclusão (inclusao.pptx)</option>
-                        <option value="substituicao" <%= tipoSelecionado === 'substituicao' ? 'selected' : '' %>>Substituição (substituicao.pptx)</option>
-                        <option value="exclusao" <%= tipoSelecionado === 'exclusao' ? 'selected' : '' %>>Exclusão (exclusao.pptx)</option>
-                      </select>
+              <%
+                const nomePptxFinal = (dados.NOME_ARQUIVO_PPTX || ('PCOM_ENDOSSO_' + (dados.SEGURADO && dados.SEGURADO !== '-' ? dados.SEGURADO : 'SEGURADO') + '_' + tipoSelecionado.toUpperCase())) + '.pptx';
+                const qtdItensPdf = Array.isArray(dados.itens) ? dados.itens.length : 0;
+                const resumoCarneEjs =
+                  tipoSelecionado !== 'exclusao' &&
+                  dados.PARCELAS &&
+                  dados.VALOR_PARCELA &&
+                  dados.VALOR_PARCELA !== '-'
+                    ? `${dados.PARCELAS}x de R$ ${dados.VALOR_PARCELA}`
+                    : '';
+              %>
+              <div class="pcom-ready-card" id="pcomReadyCard">
+                <div class="pcom-ready-top">
+                  <div class="pcom-ready-title-wrap">
+                    <div class="drive-badges-row">
+                      <span class="drive-status-pill vigente">PCOM Gerada</span>
+                      <span class="drive-doc-pill"><%= dados.MOTIVO_ENDOSSO || tipoSelecionado %></span>
+                      <span class="drive-folder-pill"><%= qtdItensPdf %> <%= qtdItensPdf === 1 ? 'item' : 'itens' %></span>
                     </div>
-
-                    <div class="field">
-                      <label>Motivo do Endosso</label>
-                      <input type="text" id="MOTIVO_ENDOSSO" name="MOTIVO_ENDOSSO" value="<%= dados.MOTIVO_ENDOSSO %>" />
-                    </div>
-
-                    <div class="field">
-                      <label>Companhia de Seguros</label>
-                      <input type="text" id="COMPANHIA" name="COMPANHIA" value="<%= dados.COMPANHIA %>" />
-                    </div>
-                  </div>
-
-                  <div class="grid-2">
-                    <div class="field">
-                      <label>Segurado</label>
-                      <input type="text" id="SEGURADO" name="SEGURADO" value="<%= dados.SEGURADO %>" />
-                    </div>
-
-                    <div class="field">
-                      <label>Vigência do Endosso</label>
-                      <input type="text" id="VIGENCIA" name="VIGENCIA" value="<%= dados.VIGENCIA %>" />
-                    </div>
-                  </div>
-
-                  <div class="grid-3">
-                    <div class="field">
-                      <label>Início Vigência Apólice (base cálculo)</label>
-                      <input type="text" id="DATA_INICIO_APOLICE" name="DATA_INICIO_APOLICE" value="<%= dados.DATA_INICIO_APOLICE %>" placeholder="DD/MM/AAAA" />
-                    </div>
-                    <div class="field">
-                      <label>Data da Cotação (base cálculo)</label>
-                      <input type="text" id="DATA_COTACAO" name="DATA_COTACAO" value="<%= dados.DATA_COTACAO %>" placeholder="DD/MM/AAAA" />
-                    </div>
-                    <div class="field">
-                      <label>Fim Vigência Apólice (base cálculo)</label>
-                      <input type="text" id="DATA_FIM_APOLICE" name="DATA_FIM_APOLICE" value="<%= dados.DATA_FIM_APOLICE %>" placeholder="DD/MM/AAAA" />
+                    <div class="pcom-ready-filename" id="pcomReadyFileName"><%= nomePptxFinal %></div>
+                    <div class="pcom-ready-meta">
+                      <strong><%= dados.SEGURADO || '-' %></strong>
+                      <% if (dados.COMPANHIA && dados.COMPANHIA !== '-') { %> • <%= dados.COMPANHIA %><% } %>
+                      <% if (dados.VIGENCIA && dados.VIGENCIA !== '-') { %> • <%= dados.VIGENCIA %><% } %>
+                      <% if (tipoSelecionado !== 'exclusao' && dados.PREMIO_A_VISTA && dados.PREMIO_A_VISTA !== '-') { %>
+                        • À Vista: <strong>R$ <%= dados.PREMIO_A_VISTA %></strong>
+                      <% } %>
+                      <% if (resumoCarneEjs) { %>
+                        • Carnê s/ juros: <strong><%= resumoCarneEjs %></strong>
+                      <% } %>
                     </div>
                   </div>
                 </div>
 
-                <!-- DADOS DOS ITENS (DINÂMICO: 1 OU MAIS LINHAS) -->
-                <div class="card">
-                  <div class="card-header">
-                    <h2>3. Dados do Item (<span id="contadorItens"><%= dados.itens.length %></span> linha(s))</h2>
-                    <button type="button" class="btn btn-sm" id="btnAdicionarItem">+ Adicionar Linha (Item)</button>
-                  </div>
-
-                  <div id="listaItensContainer">
-                    <% dados.itens.forEach(function(item, idx) { %>
-                      <div class="item-box" data-item-row>
-                        <div class="item-box-header">
-                          <span class="item-box-title">Linha #<span class="item-numero"><%= idx + 1 %></span></span>
-                          <button type="button" class="btn btn-sm btn-danger btn-remover-item">Remover linha</button>
-                        </div>
-
-                        <div class="grid-4">
-                          <div class="field">
-                            <label>Motivo</label>
-                            <input type="text" data-campo="MOTIVO" name="itens[<%= idx %>][MOTIVO]" value="<%= item.MOTIVO %>" />
-                          </div>
-                          <div class="field">
-                            <label>Item</label>
-                            <input type="text" data-campo="ITEM" name="itens[<%= idx %>][ITEM]" value="<%= item.ITEM %>" />
-                          </div>
-                          <div class="field">
-                            <label>Marca</label>
-                            <input type="text" data-campo="MARCA" name="itens[<%= idx %>][MARCA]" value="<%= item.MARCA %>" />
-                          </div>
-                          <div class="field">
-                            <label>Modelo</label>
-                            <input type="text" data-campo="MODELO" name="itens[<%= idx %>][MODELO]" value="<%= item.MODELO %>" />
-                          </div>
-                          <div class="field">
-                            <label>Ano Fabricação</label>
-                            <input type="text" data-campo="ANO_FABRICACAO" name="itens[<%= idx %>][ANO_FABRICACAO]" value="<%= item.ANO_FABRICACAO %>" />
-                          </div>
-                          <div class="field">
-                            <label>Ano Modelo</label>
-                            <input type="text" data-campo="ANO_MODELO" name="itens[<%= idx %>][ANO_MODELO]" value="<%= item.ANO_MODELO %>" />
-                          </div>
-                          <div class="field">
-                            <label>Chassi</label>
-                            <input type="text" data-campo="CHASSI" name="itens[<%= idx %>][CHASSI]" value="<%= item.CHASSI %>" />
-                          </div>
-                          <div class="field">
-                            <label>Placa</label>
-                            <input type="text" data-campo="PLACA" name="itens[<%= idx %>][PLACA]" value="<%= item.PLACA %>" />
-                          </div>
-                          <div class="field">
-                            <label>Franquia Casco</label>
-                            <input type="text" data-campo="FRANQUIA_CASCO" name="itens[<%= idx %>][FRANQUIA_CASCO]" value="<%= item.FRANQUIA_CASCO %>" />
-                          </div>
-                          <div class="field">
-                            <label>ZeroKm</label>
-                            <input type="text" data-campo="ZERO_KM" name="itens[<%= idx %>][ZERO_KM]" value="<%= item.ZERO_KM %>" />
-                          </div>
-                          <div class="field">
-                            <label>Cod Fipe</label>
-                            <input type="text" data-campo="COD_FIPE" name="itens[<%= idx %>][COD_FIPE]" value="<%= item.COD_FIPE %>" />
-                          </div>
-                          <div class="field">
-                            <label>Valor Fipe</label>
-                            <input type="text" data-campo="VALOR_FIPE" name="itens[<%= idx %>][VALOR_FIPE]" value="<%= item.VALOR_FIPE %>" />
-                          </div>
-                        </div>
-                      </div>
-                    <% }); %>
-                  </div>
+                <div class="pcom-ready-actions">
+                  <% if (dados.PPTX_DOWNLOAD_URL) { %>
+                    <a
+                      href="<%= dados.PPTX_DOWNLOAD_URL %>"
+                      class="btn btn-sm"
+                      id="btnBaixarPcomNovamente"
+                      style="text-decoration:none;"
+                    >
+                      Baixar PCOM novamente (.pptx)
+                    </a>
+                  <% } %>
+                  <% if (ehLocalSeguro && dados.PPTX_OPEN_LOCAL_URL) { %>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-secondary"
+                      id="btnAbrirPcomLocal"
+                      data-open-url="<%= dados.PPTX_OPEN_LOCAL_URL %>"
+                    >
+                      Abrir no PowerPoint
+                    </button>
+                  <% } %>
+                  <button type="button" class="btn btn-sm btn-secondary" data-goto-tab="calc">
+                    Abrir Calculadora de Taxa →
+                  </button>
                 </div>
 
-                <!-- COBERTURAS -->
-                <div class="card">
-                  <div class="card-header">
-                    <h2>4. Coberturas</h2>
-                  </div>
-                  <div class="grid-4">
-                    <div class="field">
-                      <label>Casco (% FIPE)</label>
-                      <input type="text" name="CASCO" value="<%= dados.CASCO %>" />
-                    </div>
-                    <div class="field">
-                      <label>Danos Materiais</label>
-                      <input type="text" name="DANOS_MATERIAIS" value="<%= dados.DANOS_MATERIAIS %>" />
-                    </div>
-                    <div class="field">
-                      <label>Danos Corporais</label>
-                      <input type="text" name="DANOS_CORPORAIS" value="<%= dados.DANOS_CORPORAIS %>" />
-                    </div>
-                    <div class="field">
-                      <label>Danos Morais</label>
-                      <input type="text" name="DANOS_MORAIS" value="<%= dados.DANOS_MORAIS %>" />
-                    </div>
-                    <div class="field">
-                      <label>App Morte</label>
-                      <input type="text" name="APP_MORTE" value="<%= dados.APP_MORTE %>" />
-                    </div>
-                    <div class="field">
-                      <label>App Invalidez</label>
-                      <input type="text" name="APP_INVALIDEZ" value="<%= dados.APP_INVALIDEZ %>" />
-                    </div>
-                    <div class="field">
-                      <label>Garantia 0Km</label>
-                      <input type="text" id="GARANTIA_0KM" name="GARANTIA_0KM" value="<%= dados.GARANTIA_0KM %>" />
-                    </div>
-                    <div class="field">
-                      <label>Assistência 24 horas</label>
-                      <input type="text" name="ASSISTENCIA_24H" value="<%= dados.ASSISTENCIA_24H %>" />
-                    </div>
-                    <div class="field">
-                      <label>Vidros</label>
-                      <input type="text" name="VIDROS" value="<%= dados.VIDROS %>" />
-                    </div>
-                    <div class="field">
-                      <label>Carro Reserva</label>
-                      <input type="text" name="CARRO_RESERVA" value="<%= dados.CARRO_RESERVA %>" />
-                    </div>
-                    <div class="field">
-                      <label for="selectTipoAdicional">Tipo Cobertura Adicional</label>
-                      <select id="selectTipoAdicional" name="TIPO_ADICIONAL">
-                        <option value="Blindagem" <%= tipoAdicionalAtual === 'Blindagem' ? 'selected' : '' %>>Blindagem (Padrão)</option>
-                        <option value="Carroceria" <%= tipoAdicionalAtual === 'Carroceria' ? 'selected' : '' %>>Carroceria</option>
-                        <option value="Equipamento" <%= tipoAdicionalAtual === 'Equipamento' ? 'selected' : '' %>>Equipamento</option>
-                      </select>
-                    </div>
-                    <div class="field">
-                      <label id="labelAdicional"><%= tipoAdicionalAtual %></label>
-                      <input type="text" name="BLINDAGEM" value="<%= dados.BLINDAGEM %>" />
-                    </div>
-                    <div class="field">
-                      <label id="labelFranquiaAdicional">Franquia <%= tipoAdicionalAtual %></label>
-                      <input type="text" name="FRANQUIA_BLINDAGEM" value="<%= dados.FRANQUIA_BLINDAGEM %>" />
-                    </div>
-                  </div>
-                </div>
-
-                <!-- PRÊMIO DO SEGURO / RESTITUIÇÃO -->
-                <div class="card">
-                  <div class="card-header">
-                    <h2>5. Prêmio do Seguro</h2>
-                  </div>
-                  <div class="grid-3 <%= tipoSelecionado === 'exclusao' ? 'hidden' : '' %>" id="blocoPremioPadrao">
-                    <div class="field">
-                      <label>À Vista (sem R$)</label>
-                      <input type="text" id="PREMIO_A_VISTA" name="PREMIO_A_VISTA" value="<%= dados.PREMIO_A_VISTA %>" />
-                    </div>
-                    <div class="field">
-                      <label>Parcelas (carnê sem juros)</label>
-                      <input type="text" id="PARCELAS" name="PARCELAS" value="<%= dados.PARCELAS %>" />
-                    </div>
-                    <div class="field">
-                      <label>Valor da Parcela (sem R$)</label>
-                      <input type="text" id="VALOR_PARCELA" name="VALOR_PARCELA" value="<%= dados.VALOR_PARCELA %>" />
-                    </div>
-                  </div>
-
-                  <div class="grid-2 <%= tipoSelecionado !== 'exclusao' ? 'hidden' : '' %>" id="blocoRestituicao">
-                    <div class="field">
-                      <label>Total à Restituição (sem R$)</label>
-                      <input type="text" name="TOTAL_RESTITUICAO" value="<%= dados.TOTAL_RESTITUICAO %>" />
-                    </div>
-                  </div>
-                </div>
-
-                <!-- NOMENCLATURA DO ARQUIVO POWERPOINT (.PPTX) -->
-                <div class="card" style="padding: 16px 22px; margin-bottom: 16px;">
-                  <input type="hidden" id="ARQUIVO_CALCULO_ORIGEM" name="ARQUIVO_CALCULO_ORIGEM" value="<%= dados.ARQUIVO_CALCULO_ORIGEM || '' %>" />
-                  <input type="hidden" id="SEGURADO_ARQUIVO" name="SEGURADO_ARQUIVO" value="<%= dados.SEGURADO_ARQUIVO || '' %>" />
-                  <input type="hidden" id="MOV_ARQUIVO" name="MOV_ARQUIVO" value="<%= dados.MOV_ARQUIVO || '' %>" />
-                  <div class="field" style="margin-bottom: 0;">
-                    <label for="NOME_ARQUIVO_PPTX">Nome do arquivo PowerPoint ao baixar (.pptx)</label>
-                    <input
-                      type="text"
-                      id="NOME_ARQUIVO_PPTX"
-                      name="NOME_ARQUIVO_PPTX"
-                      value="<%= dados.NOME_ARQUIVO_PPTX || ('PCOM_ENDOSSO_' + (dados.SEGURADO && dados.SEGURADO !== '-' ? dados.SEGURADO : 'SEGURADO') + '_' + tipoSelecionado.toUpperCase()) %>"
-                      placeholder="PCOM_ENDOSSO_NOME DO SEGURADO_MOV"
-                    />
-                  </div>
-                </div>
-
-                <button type="submit" class="btn btn-success">Gerar PowerPoint (.pptx)</button>
-              </form>
+                <p class="pcom-ready-tip" id="pcomAutoOpenHint">
+                  <% if (ehLocalSeguro) { %>
+                    O arquivo é salvo automaticamente na pasta <strong>Downloads</strong> e aberto no PowerPoint.
+                  <% } else { %>
+                    <strong>Dica para abrir automaticamente no PowerPoint:</strong> no download que apareceu no topo do Chrome/Edge, clique nos três pontinhos (ou seta) ao lado do arquivo <code>.pptx</code> e marque <strong>"Sempre abrir arquivos deste tipo"</strong>. A partir daí, todo PDF analisado já abre direto no PowerPoint.
+                  <% } %>
+                </p>
+              </div>
 
               <script type="application/json" id="dadosPdfCalcJson"><%- JSON.stringify({
                 tipo: tipoSelecionado,
@@ -2455,13 +2363,19 @@
                 qtdVeiculos: calc.qtdVeiculos || 1,
                 fipeBase: calc.fipeBase || "0,00",
                 premioAVista: dados.PREMIO_A_VISTA || "",
+                resumoCarne: resumoCarneEjs,
                 premioCascoBase: (dados.PREMIO_A_VISTA && dados.PREMIO_A_VISTA !== "-") ? dados.PREMIO_A_VISTA : (calc.premioCascoBase || "0,00"),
                 premioRcfBase: (dados.PREMIO_A_VISTA && dados.PREMIO_A_VISTA !== "-") ? dados.PREMIO_A_VISTA : (calc.premioRcfBase || "0,00"),
                 premioItemSaindoBase: calc.premioItemSaindoBase || "0,00",
                 origemPremioCasco: calc.origemPremioCasco || "Extraído do PDF",
                 origemPremioRcf: calc.origemPremioRcf || "Extraído do PDF",
                 origemItemSaindo: calc.origemItemSaindo || "Informe se aplicável",
-              }).replace(/</g, "\\u003c") %></script>
+                itens: Array.isArray(dados.itens) ? dados.itens : [],
+                pptxDownloadUrl: dados.PPTX_DOWNLOAD_URL || "",
+                pptxOpenLocalUrl: dados.PPTX_OPEN_LOCAL_URL || "",
+                pptxNomeArquivo: nomePptxFinal,
+                ehLocal: ehLocalSeguro,
+              }).replace(/</g, "\u003c") %></script>
             <% } %>
           </div>
         </section>
@@ -3466,8 +3380,8 @@
       }
 
       btnCopiarRepique.addEventListener("click", () => {
-        const segurado = (document.getElementById("SEGURADO")?.value || dadosPdfInit?.segurado || "").trim();
-        const companhia = (document.getElementById("COMPANHIA")?.value || dadosPdfInit?.companhia || "").trim();
+        const segurado = String(dadosPdfInit?.segurado || "").trim();
+        const companhia = String(dadosPdfInit?.companhia || "").trim();
         const cabecalho = segurado
           ? `Solicitação de Repique / Agravo — ${segurado}${companhia ? ` (${companhia})` : ""}`
           : "Solicitação de Repique / Agravo";
@@ -3523,30 +3437,33 @@
       });
 
       // ===== 5. INTEGRAÇÃO FIPE DO PDF COM CALCULADORA =====
-      function obterDadosItensDOM() {
-        const container = document.getElementById("listaItensContainer");
-        if (!container) return [];
-        const rows = Array.from(container.querySelectorAll("[data-item-row]"));
-        return rows.map((row, idx) => {
-          const motivo = (row.querySelector('[data-campo="MOTIVO"]')?.value || "").trim();
-          const itemNum = (row.querySelector('[data-campo="ITEM"]')?.value || String(idx + 1)).trim();
-          const marca = (row.querySelector('[data-campo="MARCA"]')?.value || "").trim();
-          const modelo = (row.querySelector('[data-campo="MODELO"]')?.value || "").trim();
-          const fipe = parseNumeroBR(row.querySelector('[data-campo="VALOR_FIPE"]')?.value || "0");
-          return { idx, motivo, itemNum, marca, modelo, fipe };
-        });
+      function obterDadosItensPdf() {
+        const lista = Array.isArray(dadosPdfInit?.itens) ? dadosPdfInit.itens : [];
+        return lista.map((it, idx) => ({
+          idx,
+          motivo: String(it?.MOTIVO || "").trim(),
+          itemNum: String(it?.ITEM || idx + 1).trim(),
+          marca: String(it?.MARCA || "").trim(),
+          modelo: String(it?.MODELO || "").trim(),
+          placa: String(it?.PLACA || "").trim(),
+          chassi: String(it?.CHASSI || "").trim(),
+          fipe: parseNumeroBR(it?.VALOR_FIPE || "0"),
+        }));
       }
 
       function atualizarOpcoesSelectFipe(manterSelecao, atualizarQtdRcf) {
-        const selectTipo = document.getElementById("selectTipoRevisao");
-        if (!selectTipo) {
+        if (!dadosPdfInit) {
+          calcVehicleWrap.classList.add("hidden");
+          return;
+        }
+        const itens = obterDadosItensPdf();
+        if (itens.length === 0) {
           calcVehicleWrap.classList.add("hidden");
           return;
         }
         calcVehicleWrap.classList.remove("hidden");
 
-        const itens = obterDadosItensDOM();
-        const tipo = selectTipo.value;
+        const tipo = dadosPdfInit.tipo || "inclusao";
         const valorAnterior = manterSelecao ? calcItemSelect.value : null;
 
         calcItemSelect.innerHTML = "";
@@ -3592,10 +3509,11 @@
       }
 
       function aplicarFipeDoSelect() {
-        const selectTipo = document.getElementById("selectTipoRevisao");
-        if (!selectTipo) return;
-        const itens = obterDadosItensDOM();
-        const tipo = selectTipo.value;
+        if (!dadosPdfInit) return;
+        const itens = obterDadosItensPdf();
+        if (itens.length === 0) return;
+
+        const tipo = dadosPdfInit.tipo || "inclusao";
         const escolha = calcItemSelect.value;
         let fipeEscolhido = 0;
 
@@ -3633,10 +3551,31 @@
         badgeSubPdf.classList.toggle("hidden", !ehSub);
       }
 
-      // ===== 6. INICIALIZAÇÃO DO FORMULÁRIO DE REVISÃO PCOM =====
+      // ===== 6. DOWNLOAD AUTOMÁTICO E ABERTURA DA PCOM =====
+      function dispararDownloadNavegador(url, nomeArquivo) {
+        if (!url) return;
+        const a = document.createElement("a");
+        a.href = url;
+        if (nomeArquivo) a.download = nomeArquivo;
+        a.style.display = "none";
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => a.remove(), 400);
+      }
+
+      async function tentarAbrirLocalmente(openUrl) {
+        if (!openUrl) return { ok: false };
+        try {
+          const resp = await fetch(openUrl, { method: "POST" });
+          const data = await resp.json().catch(() => ({}));
+          return { ok: Boolean(resp.ok && data.ok), ...data };
+        } catch (err) {
+          return { ok: false, erro: err.message };
+        }
+      }
+
       function inicializarFormularioRevisao(atualizarCalcAutomaticamente) {
-        const selectTipo = document.getElementById("selectTipoRevisao");
-        if (!selectTipo) {
+        if (!dadosPdfInit) {
           cardIncCasco.classList.remove("active-pdf");
           badgeIncPdf.classList.add("hidden");
           cardSubCasco.classList.remove("active-pdf");
@@ -3645,224 +3584,32 @@
           return;
         }
 
-        const selectTipoAdicional = document.getElementById("selectTipoAdicional");
-        const labelAdicional = document.getElementById("labelAdicional");
-        const labelFranquiaAdicional = document.getElementById("labelFranquiaAdicional");
-        const garantia0KmInput = document.getElementById("GARANTIA_0KM");
-        const blocoPremioPadrao = document.getElementById("blocoPremioPadrao");
-        const blocoRestituicao = document.getElementById("blocoRestituicao");
-
-        const motivoEndossoInput = document.getElementById("MOTIVO_ENDOSSO");
-        const vigenciaInput = document.getElementById("VIGENCIA");
-        const dtInicioInput = document.getElementById("DATA_INICIO_APOLICE");
-        const dtCotacaoInput = document.getElementById("DATA_COTACAO");
-        const dtFimInput = document.getElementById("DATA_FIM_APOLICE");
-        const listaItensContainer = document.getElementById("listaItensContainer");
-        const btnAdicionarItem = document.getElementById("btnAdicionarItem");
-        const contadorItens = document.getElementById("contadorItens");
-
-        if (selectTipoAdicional && labelAdicional && labelFranquiaAdicional) {
-          selectTipoAdicional.addEventListener("change", (e) => {
-            const rotulo = e.target.value || "Blindagem";
-            labelAdicional.textContent = rotulo;
-            labelFranquiaAdicional.textContent = `Franquia ${rotulo}`;
-          });
-        }
-
-        function sincronizarGarantiaZeroKm() {
-          if (!garantia0KmInput) return;
-          const rows = listaItensContainer.querySelectorAll("[data-item-row]");
-          let temZeroKm = false;
-          rows.forEach((row) => {
-            const motivo = (row.querySelector('[data-campo="MOTIVO"]')?.value || "").trim();
-            const zeroKm = (row.querySelector('[data-campo="ZERO_KM"]')?.value || "").trim();
-            if (motivo !== "Subs.Sai" && /^(s|sim|yes|true|zero\s*km|0\s*km)$/i.test(zeroKm)) {
-              temZeroKm = true;
-            }
-          });
-          if (temZeroKm) garantia0KmInput.value = "90 dias";
-        }
-
-        function reindexarItens(atualizarQtdRcf) {
-          const rows = listaItensContainer.querySelectorAll("[data-item-row]");
-          contadorItens.textContent = rows.length;
-          rows.forEach((row, idx) => {
-            row.querySelector(".item-numero").textContent = idx + 1;
-            row.querySelectorAll("[data-campo]").forEach((input) => {
-              input.name = `itens[${idx}][${input.getAttribute("data-campo")}]`;
-            });
-            const btnRemover = row.querySelector(".btn-remover-item");
-            btnRemover.style.display = rows.length > 1 ? "inline-block" : "none";
-          });
-          atualizarOpcoesSelectFipe(true, atualizarQtdRcf);
-        }
-
-        function criarNovaLinha(motivoPadrao) {
-          const primeiroBloco = listaItensContainer.querySelector("[data-item-row]");
-          const clone = primeiroBloco.cloneNode(true);
-          clone.querySelectorAll("[data-campo]").forEach((input) => {
-            const campo = input.getAttribute("data-campo");
-            input.value = campo === "MOTIVO" ? motivoPadrao : campo === "PLACA" ? "A/C" : "-";
-          });
-          listaItensContainer.appendChild(clone);
-          reindexarItens(true);
-        }
-
-        btnAdicionarItem.addEventListener("click", () => {
-          const tipo = selectTipo.value;
-          const rows = listaItensContainer.querySelectorAll("[data-item-row]");
-          const motivoPadrao =
-            tipo === "exclusao"
-              ? "Exclusão"
-              : tipo === "substituicao"
-                ? rows.length % 2 === 0
-                  ? "Subs.Entra"
-                  : "Subs.Sai"
-                : "Inclusão";
-          criarNovaLinha(motivoPadrao);
-          recalcularCalculos();
-        });
-
-        listaItensContainer.addEventListener("click", (e) => {
-          if (e.target.classList.contains("btn-remover-item")) {
-            const rows = listaItensContainer.querySelectorAll("[data-item-row]");
-            if (rows.length > 1) {
-              e.target.closest("[data-item-row]").remove();
-              reindexarItens(true);
-              aplicarFipeDoSelect();
-              sincronizarGarantiaZeroKm();
-            }
-          }
-        });
-
-        listaItensContainer.addEventListener("input", (e) => {
-          const campo = e.target.getAttribute("data-campo");
-          if (campo === "ZERO_KM") {
-            sincronizarGarantiaZeroKm();
-          }
-          if (campo === "VALOR_FIPE" || campo === "MOTIVO" || campo === "MARCA" || campo === "MODELO") {
-            atualizarOpcoesSelectFipe(true, false);
-            if (campo === "VALOR_FIPE") {
-              aplicarFipeDoSelect();
-            }
-          }
-        });
-
-        function recalcularVigencia(tipo) {
-          const dtInicio = parseDataBR(dtInicioInput.value);
-          const dtCotacao = parseDataBR(dtCotacaoInput.value);
-          const dtFim = parseDataBR(dtFimInput.value);
-          const msDia = 1000 * 60 * 60 * 24;
-
-          if (tipo === "exclusao" && dtInicio && dtCotacao) {
-            const diasSeg = Math.max(0, Math.round((dtCotacao - dtInicio) / msDia));
-            vigenciaInput.value = `${formatarDataUTC(dtInicio)} – ${formatarDataUTC(dtCotacao)} – ${diasSeg} DIAS`;
-          } else if (tipo !== "exclusao" && dtCotacao && dtFim) {
-            const diasRest = Math.max(0, Math.round((dtFim - dtCotacao) / msDia));
-            vigenciaInput.value = `${formatarDataUTC(dtCotacao)} – ${formatarDataUTC(dtFim)} – ${diasRest} DIAS`;
-          }
-
-          if (dtCotacao && dtFim) {
-            const diasRest = Math.max(0, Math.round((dtFim - dtCotacao) / msDia));
-            contadorDataInicial.value = dataUtcParaIso(dtCotacao);
-            contadorDataFinal.value = dataUtcParaIso(dtFim);
-            renderResultadoDias(diasRest, dtCotacao, dtFim);
-
-            incDiasRestantes.value = String(diasRest);
-            subDiasRestantes.value = String(diasRest);
-            rcfDiasRestantes.value = String(diasRest);
-            repDiasRestantes.value = String(diasRest);
-            recalcularCalculos();
-          }
-        }
-
-        function atualizarModo(tipo) {
-          let rows = listaItensContainer.querySelectorAll("[data-item-row]");
-
-          if (tipo === "exclusao") {
-            motivoEndossoInput.value = "Exclusão";
-            rows.forEach((r) => (r.querySelector('[data-campo="MOTIVO"]').value = "Exclusão"));
-            blocoPremioPadrao.classList.add("hidden");
-            blocoRestituicao.classList.remove("hidden");
-          } else if (tipo === "substituicao") {
-            motivoEndossoInput.value = "Substituição";
-            if (rows.length === 1) {
-              criarNovaLinha("Subs.Sai");
-              rows = listaItensContainer.querySelectorAll("[data-item-row]");
-            }
-            rows.forEach((r, idx) => {
-              r.querySelector('[data-campo="MOTIVO"]').value =
-                idx % 2 === 0 ? "Subs.Entra" : "Subs.Sai";
-            });
-            blocoPremioPadrao.classList.remove("hidden");
-            blocoRestituicao.classList.add("hidden");
-          } else {
-            motivoEndossoInput.value = "Inclusão";
-            rows.forEach((r) => (r.querySelector('[data-campo="MOTIVO"]').value = "Inclusão"));
-            blocoPremioPadrao.classList.remove("hidden");
-            blocoRestituicao.classList.add("hidden");
-          }
-
-          sincronizarDestaqueCalculadora(tipo);
-          recalcularVigencia(tipo);
-          atualizarOpcoesSelectFipe(false, true);
-          aplicarFipeDoSelect();
-          sincronizarGarantiaZeroKm();
-        }
-
-        reindexarItens(Boolean(atualizarCalcAutomaticamente));
         atualizarOpcoesSelectFipe(false, Boolean(atualizarCalcAutomaticamente));
-        sincronizarDestaqueCalculadora(selectTipo.value);
-        sincronizarGarantiaZeroKm();
+        sincronizarDestaqueCalculadora(dadosPdfInit.tipo || "inclusao");
 
-        const nomeArquivoPptxInput = document.getElementById("NOME_ARQUIVO_PPTX");
-        const seguradoInput = document.getElementById("SEGURADO");
-        const seguradoArqHidden = document.getElementById("SEGURADO_ARQUIVO");
-        const movArqHidden = document.getElementById("MOV_ARQUIVO");
-        let nomePptxEditadoManualmente = false;
-
-        function atualizarSugestaoNomePptx() {
-          if (!nomeArquivoPptxInput || nomePptxEditadoManualmente) return;
-          const segArq = (seguradoArqHidden?.value || "").trim();
-          const movArq = (movArqHidden?.value || "").trim();
-          if (segArq && movArq) return; // Mantém exatamente NOME DO SEGURADO_MOV vindo do PDF
-
-          const segBruto = segArq || (seguradoInput?.value || "").trim();
-          const segLimpo =
-            segBruto && segBruto !== "-"
-              ? segBruto.replace(/[<>:"/\\|?*]+/g, " ").replace(/\s+/g, " ").trim().toUpperCase()
-              : "SEGURADO";
-          const movLimpo = movArq || String(selectTipo.value || "inclusao").toUpperCase();
-          nomeArquivoPptxInput.value = `PCOM_ENDOSSO_${segLimpo}_${movLimpo}`;
-        }
-
-        if (nomeArquivoPptxInput) {
-          nomeArquivoPptxInput.addEventListener("input", () => {
-            nomePptxEditadoManualmente = true;
+        const btnAbrirLocal = document.getElementById("btnAbrirPcomLocal");
+        if (btnAbrirLocal) {
+          btnAbrirLocal.addEventListener("click", async () => {
+            const urlOpen = btnAbrirLocal.getAttribute("data-open-url");
+            if (!urlOpen) return;
+            const textoOrig = btnAbrirLocal.textContent;
+            btnAbrirLocal.disabled = true;
+            btnAbrirLocal.textContent = "Abrindo PowerPoint...";
+            const res = await tentarAbrirLocalmente(urlOpen);
+            btnAbrirLocal.disabled = false;
+            btnAbrirLocal.textContent = res.ok ? "Aberto no PowerPoint ✓" : textoOrig;
+            if (res.ok) {
+              setTimeout(() => {
+                btnAbrirLocal.textContent = textoOrig;
+              }, 2500);
+            } else if (dadosPdfInit?.pptxDownloadUrl) {
+              dispararDownloadNavegador(
+                dadosPdfInit.pptxDownloadUrl,
+                dadosPdfInit.pptxNomeArquivo
+              );
+            }
           });
         }
-        if (seguradoInput) {
-          seguradoInput.addEventListener("input", atualizarSugestaoNomePptx);
-        }
-
-        const premioAVistaInput = document.getElementById("PREMIO_A_VISTA");
-        if (premioAVistaInput) {
-          premioAVistaInput.addEventListener("input", () => {
-            const valLimpo = premioAVistaInput.value.replace(/R\$\s*/gi, "").trim();
-            incPremio.value = valLimpo;
-            subPremio.value = valLimpo;
-            rcfPremio.value = valLimpo;
-            recalcularCalculos();
-          });
-        }
-
-        selectTipo.addEventListener("change", (e) => {
-          atualizarModo(e.target.value);
-          atualizarSugestaoNomePptx();
-        });
-        [dtInicioInput, dtCotacaoInput, dtFimInput].forEach((el) => {
-          el.addEventListener("change", () => recalcularVigencia(selectTipo.value));
-        });
       }
 
       // ===== 7. EXTRAÇÃO ASSÍNCRONA ESTILIZADA EM SEGUNDO PLANO =====
@@ -3954,7 +3701,7 @@
         }, 2800));
         stepTimers.push(setTimeout(() => {
           if (extracaoEmAndamento) {
-            extractStatusTitle.textContent = "Finalizando estrutura da revisão PCOM...";
+            extractStatusTitle.textContent = "Gerando e preparando download da PCOM (.pptx)...";
             definirEtapaExtracao(4, 90);
           }
         }, 5600));
@@ -3966,7 +3713,7 @@
         const tempoFmt = formatarTempo(segundosDecorridos);
 
         btnAnalisarPdf.disabled = false;
-        btnAnalisarPdf.textContent = "Analisar PDF";
+        btnAnalisarPdf.textContent = "Analisar PDF e Baixar PCOM";
         pcomDynamicArea.classList.remove("is-stale");
 
         definirEtapaExtracao(5, 100);
@@ -4016,7 +3763,7 @@
         extracaoEmAndamento = false;
 
         btnAnalisarPdf.disabled = false;
-        btnAnalisarPdf.textContent = "Analisar PDF";
+        btnAnalisarPdf.textContent = "Analisar PDF e Baixar PCOM";
         pcomDynamicArea.classList.remove("is-stale");
         extractionStatusCard.classList.add("hidden");
 
@@ -4073,9 +3820,9 @@
           }
 
           const erroNode = novaArea.querySelector(".alert-error");
-          const novoFormGerar = novaArea.querySelector("#formGerar");
+          const novoJsonNode = novaArea.querySelector("#dadosPdfCalcJson");
 
-          if (erroNode && !novoFormGerar) {
+          if (erroNode && !novoJsonNode) {
             pcomDynamicArea.innerHTML = novaArea.innerHTML;
             finalizarExtracaoErro(erroNode.textContent.trim() || "Não foi possível ler o PDF.");
             return;
@@ -4103,19 +3850,42 @@
               }
               inicializarFormularioRevisao(false);
             }
+
+            // Baixa e/ou abre automaticamente a PCOM gerada
+            const checkAbrirLocal = document.getElementById("checkAbrirLocalPptx");
+            const deveAbrirLocal =
+              Boolean(dadosPdfInit.ehLocal) &&
+              Boolean(dadosPdfInit.pptxOpenLocalUrl) &&
+              (!checkAbrirLocal || checkAbrirLocal.checked);
+
+            let abriuLocalmente = false;
+            if (deveAbrirLocal) {
+              const resOpen = await tentarAbrirLocalmente(dadosPdfInit.pptxOpenLocalUrl);
+              abriuLocalmente = Boolean(resOpen && resOpen.ok);
+              if (abriuLocalmente) {
+                const hintEl = document.getElementById("pcomAutoOpenHint");
+                if (hintEl && resOpen.caminho) {
+                  hintEl.innerHTML = `Salvo em <strong>${escapeHtml(resOpen.caminho)}</strong> e aberto automaticamente no PowerPoint.`;
+                }
+              }
+            }
+
+            // No Render (ou se abertura local estiver desmarcada/indisponível), dispara download automático pelo navegador
+            if (!abriuLocalmente && dadosPdfInit.pptxDownloadUrl) {
+              dispararDownloadNavegador(
+                dadosPdfInit.pptxDownloadUrl,
+                dadosPdfInit.pptxNomeArquivo
+              );
+            }
           } else {
             inicializarFormularioRevisao(false);
           }
 
-          const parcelasVal = (document.getElementById("PARCELAS")?.value || "").trim();
-          const valorParcelaVal = (document.getElementById("VALOR_PARCELA")?.value || "").trim();
-          const tipoResp = (document.getElementById("selectTipoRevisao")?.value || "").trim();
-          const resumoCarne =
-            tipoResp !== "exclusao" && parcelasVal && valorParcelaVal && valorParcelaVal !== "-"
-              ? `${parcelasVal}x de R$ ${valorParcelaVal}`
-              : "";
-
-          finalizarExtracaoSucesso(arquivo.name, resumoCarne);
+          const resumoCarne = (dadosPdfInit?.resumoCarne || "").trim();
+          finalizarExtracaoSucesso(
+            dadosPdfInit?.pptxNomeArquivo || arquivo.name,
+            resumoCarne
+          );
         } catch (err) {
           finalizarExtracaoErro(err?.message || "Erro de conexão com o servidor.");
         }
@@ -4325,43 +4095,6 @@
         });
       }
 
-      // ===== 8.4. NORMALIZAÇÃO RÁPIDA DE MARCA (VW / M.B) E FRANQUIA NA TELA =====
-      document.addEventListener(
-        "blur",
-        (e) => {
-          const el = e.target;
-          if (!el || el.tagName !== "INPUT") return;
-
-          const campo = el.getAttribute("data-campo");
-          const nome = el.getAttribute("name");
-
-          if (campo === "MARCA") {
-            const str = String(el.value || "").trim();
-            if (/^volkswagen$/i.test(str)) {
-              el.value = "VW";
-            } else if (/mercede[sz](?:[\s-]*benz)?|\bm\.?\s*-?\s*benz\b|^m\.?b\.?$/i.test(str)) {
-              el.value = "M.B";
-            }
-          } else if (campo === "FRANQUIA_CASCO" || nome === "FRANQUIA_BLINDAGEM") {
-            const str = String(el.value || "").trim();
-            if (!str || str === "-") return;
-            const matchComCifrao = str.match(/R\$\s*([\d.]+(?:,\d{1,2})?|\d+(?:\.\d{1,2})?)/i);
-            const semPct = str.replace(/\d+(?:[.,]\d+)?\s*%/g, " ");
-            const matchNum =
-              matchComCifrao ||
-              semPct.match(/(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+,\d{1,2}|\d+)/);
-            if (matchNum) {
-              const num = parseNumeroBR(matchNum[1]);
-              if (num > 0) {
-                const fmt = formatarMoedaBR(num);
-                el.value = nome === "FRANQUIA_BLINDAGEM" ? fmt.replace(/,00$/, "") : fmt;
-              }
-            }
-          }
-        },
-        true
-      );
-
       // ===== 8.5. BUSCA DE PRÊMIO NA APÓLICE VIGENTE (GOOGLE DRIVE) =====
       const formBuscarDrive = document.getElementById("formBuscarDrive");
       if (formBuscarDrive) {
@@ -4522,18 +4255,15 @@
               carregarSubpastasDrive(false);
             }
             if (!driveCodigo.value.trim()) {
-              const rows = Array.from(document.querySelectorAll("#listaItensContainer [data-item-row]"));
-              const rowSaindo =
-                rows.find((r) => (r.querySelector('[data-campo="MOTIVO"]')?.value || "").trim() === "Subs.Sai") ||
-                rows[0];
-              if (rowSaindo) {
-                const placaItem = (rowSaindo.querySelector('[data-campo="PLACA"]')?.value || "").trim();
-                const chassiItem = (rowSaindo.querySelector('[data-campo="CHASSI"]')?.value || "").trim();
+              const itensPdf = obterDadosItensPdf();
+              const itemSaindo =
+                itensPdf.find((it) => it.motivo === "Subs.Sai") || itensPdf[0];
+              if (itemSaindo) {
                 const candidato =
-                  placaItem && placaItem !== "-" && placaItem !== "A/C"
-                    ? placaItem
-                    : chassiItem && chassiItem !== "-"
-                      ? chassiItem
+                  itemSaindo.placa && itemSaindo.placa !== "-" && itemSaindo.placa !== "A/C"
+                    ? itemSaindo.placa
+                    : itemSaindo.chassi && itemSaindo.chassi !== "-"
+                      ? itemSaindo.chassi
                       : "";
                 if (candidato) {
                   driveCodigo.value = candidato;

@@ -16,10 +16,12 @@ router.post(
 );
 
 router.post("/gerar-pptx", endossoController.gerarPowerPoint);
+router.get("/baixar-pptx/:id", endossoController.baixarPowerPointGerado);
+router.post("/api/abrir-pptx/:id", endossoController.abrirPowerPointLocal);
 
 router.post("/api/decodificar-item", veiculoController.decodificarItem);
 
-// Consulta de subpastas de segurados e prêmio na apólice vigente via Google Drive
+// Rotas de consulta de prêmio na apólice vigente via Google Drive
 router.get("/api/drive/segurados", driveController.listarSegurados);
 router.post("/api/drive/buscar-premio", driveController.buscarPremioVeiculo);
 
