@@ -40,6 +40,7 @@ const CAMPOS_COBERTURAS = [
 // Cache em memória (últimos 30 PDFs) e controle de modelos em runtime
 const MAX_CACHE_PDF = 30;
 const cacheExtracao = new Map();
+const cacheNomePorSegurado = new Map();
 const modelosIndisponiveis = new Set();
 const modelosSemThinkingConfig = new Set();
 
@@ -53,6 +54,116 @@ function salvarNoCache(chave, dados) {
     cacheExtracao.delete(primeiraChave);
   }
   cacheExtracao.set(chave, JSON.parse(JSON.stringify(dados)));
+}
+
+function salvarNomeCacheSegurado(segurado, metadadosNome) {
+  const chave = String(segurado || "").trim().toUpperCase();
+  if (!chave || chave === "-") return;
+  if (cacheNomePorSegurado.size >= MAX_CACHE_PDF) {
+    const primeira = cacheNomePorSegurado.keys().next().value;
+    cacheNomePorSegurado.delete(primeira);
+  }
+  cacheNomePorSegurado.set(chave, { ...metadadosNome });
+}
+
+function decodificarNomeOriginalMulter(nomeBruto) {
+  const str = String(nomeBruto || "").trim();
+  if (!str) return "";
+  if (/Ã[\x80-\xBF]|Â[\x80-\xBF]/.test(str)) {
+    try {
+      const convertido = Buffer.from(str, "latin1").toString("utf8");
+      if (!convertido.includes("\uFFFD")) {
+        return convertido;
+      }
+    } catch (_) {}
+  }
+  return str;
+}
+
+function sanitizarTrechoNomeArquivo(texto) {
+  return String(texto || "")
+    .replace(/\.pptx$/i, "")
+    .replace(/\.pdf$/i, "")
+    .replace(/[<>:"/\\|?*\x00-\x1f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[.\s]+|[.\s]+$/g, "");
+}
+
+function extrairMetadadosNomeCalculo(
+  nomeArquivoPdf,
+  seguradoFallback,
+  tipoNormalizado
+) {
+  const limpo = String(nomeArquivoPdf || "")
+    .trim()
+    .replace(/\.pdf$/i, "")
+    .trim();
+
+  let seguradoArquivo = "";
+  let movArquivo = "";
+
+  // Padrão esperado do PDF: NOME DO SEGURADO_CALCULO_MOV (aceita CÁLCULO, _ ou -)
+  let match = limpo.match(
+    /^(.*?)\s*[_\-]\s*C[AÁÀÂÃ]LCULO\s*[_\-]\s*(.+)$/i
+  );
+  if (!match) {
+    match = limpo.match(/^(.*?)\s+C[AÁÀÂÃ]LCULO\s+(.+)$/i);
+  }
+
+  if (match) {
+    seguradoArquivo = sanitizarTrechoNomeArquivo(match[1]).toUpperCase();
+    movArquivo = sanitizarTrechoNomeArquivo(match[2]).toUpperCase();
+  } else {
+    const matchSoSegurado = limpo.match(/^(.*?)\s*[_\-]\s*C[AÁÀÂÃ]LCULO$/i);
+    const matchSoMov = limpo.match(/^C[AÁÀÂÃ]LCULO\s*[_\-]\s*(.+)$/i);
+
+    if (matchSoSegurado) {
+      seguradoArquivo = sanitizarTrechoNomeArquivo(
+        matchSoSegurado[1]
+      ).toUpperCase();
+    } else if (matchSoMov) {
+      movArquivo = sanitizarTrechoNomeArquivo(matchSoMov[1]).toUpperCase();
+    }
+  }
+
+  const seguradoPdfLimpo =
+    seguradoFallback && String(seguradoFallback).trim() !== "-"
+      ? sanitizarTrechoNomeArquivo(seguradoFallback).toUpperCase()
+      : "";
+
+  const seguradoFinal = seguradoArquivo || seguradoPdfLimpo || "SEGURADO";
+  const movFinal =
+    movArquivo || String(tipoNormalizado || "inclusao").toUpperCase();
+
+  return {
+    ARQUIVO_CALCULO_ORIGEM: limpo,
+    SEGURADO_ARQUIVO: seguradoArquivo,
+    MOV_ARQUIVO: movArquivo,
+    NOME_ARQUIVO_PPTX: `PCOM_ENDOSSO_${seguradoFinal}_${movFinal}`,
+  };
+}
+
+function montarContentDispositionPptx(nomeBaseSemExtensao) {
+  const baseLimpa =
+    sanitizarTrechoNomeArquivo(nomeBaseSemExtensao) || "PCOM_ENDOSSO";
+  const nomeFinal = `${baseLimpa}.pptx`;
+
+  const asciiFallback =
+    baseLimpa
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^\x20-\x7E]/g, "")
+      .replace(/["\\]/g, "")
+      .trim() || "PCOM_ENDOSSO";
+
+  const utf8Encoded = encodeURIComponent(nomeFinal)
+    .replace(
+      /['()]/g,
+      (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+    )
+    .replace(/\*/g, "%2A");
+
+  return `attachment; filename="${asciiFallback}.pptx"; filename*=UTF-8''${utf8Encoded}`;
 }
 
 function normalizarTipo(tipo) {
@@ -237,26 +348,13 @@ function formatarValorCobertura(valor) {
   );
 }
 
-function aplicarFormatacaoCoberturas(alvo) {
-  for (const campo of CAMPOS_COBERTURAS) {
-    if (Object.prototype.hasOwnProperty.call(alvo, campo)) {
-      alvo[campo] = formatarValorCobertura(alvo[campo]);
-    }
-  }
-}
-
-function formatarValorFipe(valor) {
-  const str = String(valor || "").trim();
-  if (!str || str === "-") return "-";
-  return str.replace(/R\$\s*/gi, "").trim() || "-";
-}
-
 function formatarFranquia(valor, removerCentavosZerados = false) {
   const str = String(valor || "").trim();
   if (!str || str === "-") return "-";
 
-  // Prioriza valor precedido por R$; senão ignora percentuais (ex: "Reduzida 50%") e busca o número
-  const matchComCifrao = str.match(/R\$\s*([\d.]+(?:,\d{1,2})?|\d+(?:\.\d{1,2})?)/i);
+  const matchComCifrao = str.match(
+    /R\$\s*([\d.]+(?:,\d{1,2})?|\d+(?:\.\d{1,2})?)/i
+  );
   const semPercentual = str.replace(/\d+(?:[.,]\d+)?\s*%/g, " ");
   const matchNumero =
     matchComCifrao ||
@@ -268,21 +366,37 @@ function formatarFranquia(valor, removerCentavosZerados = false) {
   if (num <= 0) return "-";
 
   const formatado = formatarMoedaBR(num);
-  return removerCentavosZerados
-    ? formatado.replace(/,00$/, "")
-    : formatado;
+  return removerCentavosZerados ? formatado.replace(/,00$/, "") : formatado;
+}
+
+function aplicarFormatacaoCoberturas(alvo) {
+  for (const campo of CAMPOS_COBERTURAS) {
+    if (Object.prototype.hasOwnProperty.call(alvo, campo)) {
+      alvo[campo] =
+        campo === "FRANQUIA_BLINDAGEM"
+          ? formatarFranquia(alvo[campo], true)
+          : formatarValorCobertura(alvo[campo]);
+    }
+  }
+}
+
+function formatarValorFipe(valor) {
+  const str = String(valor || "").trim();
+  if (!str || str === "-") return "-";
+  return str.replace(/R\$\s*/gi, "").trim() || "-";
 }
 
 function formatarMarca(valor) {
   const str = String(valor || "").trim();
-  if (!str) return "-";
+  if (!str || str === "-") return "-";
   if (/volkswagen/i.test(str)) return "VW";
-  if (/mercede[sz](?:[\s-]*benz)?|\bm\.?\s*-?\s*benz\b|^m\.?b\.?$/i.test(str)) {
+  if (
+    /mercede[sz](?:[\s-]*benz)?|\bm\.?\s*-?\s*benz\b|^m\.?b\.?$/i.test(str)
+  ) {
     return "M.B";
   }
-  return str.toUpperCase();
+  return str;
 }
-
 
 function formatarPlaca(valor) {
   const str = String(valor || "").trim();
@@ -346,45 +460,1045 @@ function carregarTemplateBuffer(tipoNormalizado) {
   );
 }
 
+function listarArquivosSlide(zip) {
+  return Object.keys(zip.files || {})
+    .filter(
+      (nome) =>
+        /^ppt\/slides\/slide\d+\.xml$/i.test(nome) && !zip.files[nome].dir
+    )
+    .sort((a, b) => {
+      const na = Number((a.match(/slide(\d+)\.xml/i) || [])[1] || 0);
+      const nb = Number((b.match(/slide(\d+)\.xml/i) || [])[1] || 0);
+      return na - nb;
+    });
+}
+
+function extrairTextoLimpoXml(xmlFragment) {
+  return String(xmlFragment || "")
+    .replace(/<a:br\b[^>]*\/?>/gi, "\n")
+    .replace(/<\/a:(?:p|tc|tr)>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/[ \t]+/g, " ")
+    .trim();
+}
+
 function garantirLoopItensNoSlide(zip) {
-  const slideFile = zip.file("ppt/slides/slide1.xml");
-  if (!slideFile) return;
+  for (const caminhoSlide of listarArquivosSlide(zip)) {
+    const slideFile = zip.file(caminhoSlide);
+    if (!slideFile) continue;
 
-  const xml = slideFile.asText();
-  const textoSemTags = xml.replace(/<[^>]+>/g, "");
+    const xml = slideFile.asText();
+    const textoSemTags = xml.replace(/<[^>]+>/g, "");
 
-  if (/\{\{\s*#itens\s*\}\}/.test(textoSemTags)) return;
+    if (/\{\{\s*#itens\s*\}\}/.test(textoSemTags)) continue;
 
-  const trRegex = /<a:tr\b[\s\S]*?<\/a:tr>/g;
-  const novoXml = xml.replace(trRegex, (trBloco) => {
-    const trTexto = trBloco.replace(/<[^>]+>/g, "");
-    if (!/\{\{\s*MARCA\s*\}\}/.test(trTexto)) {
-      return trBloco;
+    const trRegex = /<a:tr\b[\s\S]*?<\/a:tr>/g;
+    const novoXml = xml.replace(trRegex, (trBloco) => {
+      const trTexto = trBloco.replace(/<[^>]+>/g, "");
+      if (!/\{\{\s*MARCA\s*\}\}/.test(trTexto)) {
+        return trBloco;
+      }
+
+      const tcMatches = [...trBloco.matchAll(/<a:tc\b[\s\S]*?<\/a:tc>/g)];
+      if (tcMatches.length < 2) return trBloco;
+
+      let atualizado = trBloco;
+      const primeiraCelula = tcMatches[0][0];
+      const ultimaCelula = tcMatches[tcMatches.length - 1][0];
+
+      const primeiraComTag = primeiraCelula.replace(
+        /(<a:t\b[^>]*>)/,
+        "$1{{#itens}}"
+      );
+      atualizado = atualizado.replace(primeiraCelula, primeiraComTag);
+
+      const ultimaComTag = ultimaCelula.replace(
+        /(<\/a:t>)(?![\s\S]*<\/a:t>)/,
+        "{{/itens}}$1"
+      );
+      atualizado = atualizado.replace(ultimaCelula, ultimaComTag);
+
+      return atualizado;
+    });
+
+    if (novoXml !== xml) {
+      zip.file(caminhoSlide, novoXml);
+    }
+  }
+}
+
+function atualizarCabecalhoAdicionalNoSlide(zip, tipoAdicional) {
+  const rotulo = normalizarTipoAdicional(tipoAdicional);
+  if (rotulo === "Blindagem") return;
+
+  for (const caminhoSlide of listarArquivosSlide(zip)) {
+    const slideFile = zip.file(caminhoSlide);
+    if (!slideFile) continue;
+
+    const xml = slideFile.asText();
+
+    const novoXml = xml.replace(/<a:tc\b[\s\S]*?<\/a:tc>/g, (tcBloco) => {
+      const textoLimpo = extrairTextoLimpoXml(tcBloco);
+
+      const ehBlindagem = /^blindagem$/i.test(textoLimpo);
+      const ehFranquiaBlindagem = /^franquia\s+blindagem$/i.test(textoLimpo);
+
+      if (!ehBlindagem && !ehFranquiaBlindagem) {
+        return tcBloco;
+      }
+
+      if (/Blindagem/i.test(tcBloco.replace(/<[^>]+>/g, ""))) {
+        const substituidoDireto = tcBloco.replace(
+          /(<a:t\b[^>]*>[^<]*?)Blindagem([^<]*?<\/a:t>)/gi,
+          `$1${rotulo}$2`
+        );
+        if (substituidoDireto !== tcBloco) {
+          return substituidoDireto;
+        }
+      }
+
+      let primeiroRun = true;
+      const textoFinal = ehFranquiaBlindagem ? `Franquia ${rotulo}` : rotulo;
+      return tcBloco.replace(/(<a:t\b[^>]*>)[\s\S]*?(<\/a:t>)/g, (m, p1, p2) => {
+        if (primeiroRun) {
+          primeiroRun = false;
+          return `${p1}${textoFinal}${p2}`;
+        }
+        return `${p1}${p2}`;
+      });
+    });
+
+    if (novoXml !== xml) {
+      zip.file(caminhoSlide, novoXml);
+    }
+  }
+}
+
+// --- Ajuste dinâmico de posição vertical e compactação no XML do PowerPoint ---
+
+const TAGS_BLOCOS_SLIDE = new Set([
+  "p:sp",
+  "p:cxnSp",
+  "p:graphicFrame",
+  "p:pic",
+  "p:grpSp",
+  "mc:AlternateContent",
+]);
+
+function extrairBlocosTopLevelSpTree(containerInterno) {
+  const tagRegex = /<\/?([a-zA-Z0-9_:-]+)\b[^>]*?\/?>/g;
+  const blocos = [];
+  const pilha = [];
+  let match;
+
+  while ((match = tagRegex.exec(containerInterno)) !== null) {
+    const token = match[0];
+    const nomeTag = match[1];
+    const isClosing = token.startsWith("</");
+    const isSelfClosing = !isClosing && token.endsWith("/>");
+
+    if (isClosing) {
+      if (pilha.length > 0 && pilha[pilha.length - 1].nome === nomeTag) {
+        const aberto = pilha.pop();
+        if (pilha.length === 0 && TAGS_BLOCOS_SLIDE.has(nomeTag)) {
+          blocos.push({
+            nome: nomeTag,
+            start: aberto.start,
+            end: match.index + token.length,
+            xml: containerInterno.slice(
+              aberto.start,
+              match.index + token.length
+            ),
+          });
+        }
+      }
+    } else if (!isSelfClosing) {
+      pilha.push({ nome: nomeTag, start: match.index });
+    } else if (pilha.length === 0 && TAGS_BLOCOS_SLIDE.has(nomeTag)) {
+      blocos.push({
+        nome: nomeTag,
+        start: match.index,
+        end: match.index + token.length,
+        xml: token,
+      });
+    }
+  }
+
+  return blocos;
+}
+
+function obterRamoPrincipalXml(bloco) {
+  if (!bloco || !bloco.xml) return "";
+  if (bloco.nome === "mc:AlternateContent") {
+    const choiceMatch = bloco.xml.match(
+      /<mc:Choice\b[^>]*>([\s\S]*?)<\/mc:Choice>/
+    );
+    if (choiceMatch) return choiceMatch[1];
+    const fallbackMatch = bloco.xml.match(
+      /<mc:Fallback\b[^>]*>([\s\S]*?)<\/mc:Fallback>/
+    );
+    if (fallbackMatch) return fallbackMatch[1];
+  }
+  return bloco.xml;
+}
+
+function obterIdElementoBloco(bloco) {
+  const ramo = obterRamoPrincipalXml(bloco);
+  const m = ramo.match(/<p:cNvPr\b[^>]*?\bid="(\d+)"/);
+  return m ? m[1] : null;
+}
+
+function isTabelaDadosItem(bloco, idAlvo = null) {
+  const ramo = obterRamoPrincipalXml(bloco);
+  if (
+    /^\s*<p:grpSp\b/.test(ramo) ||
+    !/<p:graphicFrame\b/.test(ramo) ||
+    !/<a:tbl\b/.test(ramo)
+  ) {
+    return false;
+  }
+
+  if (idAlvo && obterIdElementoBloco(bloco) === String(idAlvo)) {
+    return true;
+  }
+
+  const texto = extrairTextoLimpoXml(ramo);
+  return (
+    (/Chassi/i.test(texto) && /Placa/i.test(texto)) ||
+    /\{\{\s*#?itens\s*\}\}/i.test(texto) ||
+    (/Motivo/i.test(texto) && /Modelo/i.test(texto) && /Fipe/i.test(texto))
+  );
+}
+
+function contarLinhasQuebraPalavras(texto, charsPorLinha) {
+  const str = String(texto || "").trim();
+  if (!str) return 1;
+  const limite = Math.max(3, charsPorLinha);
+
+  let linhas = 0;
+  for (const segmento of str.split(/\n+/)) {
+    const palavras = segmento.trim().split(/\s+/).filter(Boolean);
+    if (palavras.length === 0) {
+      linhas += 1;
+      continue;
     }
 
-    const tcMatches = [...trBloco.matchAll(/<a:tc\b[\s\S]*?<\/a:tc>/g)];
-    if (tcMatches.length < 2) return trBloco;
+    let linhaAtual = 0;
+    let linhasSeg = 1;
 
-    let atualizado = trBloco;
-    const primeiraCelula = tcMatches[0][0];
-    const ultimaCelula = tcMatches[tcMatches.length - 1][0];
+    for (const palavra of palavras) {
+      const len = palavra.length;
+      if (linhaAtual === 0) {
+        if (len <= limite) {
+          linhaAtual = len;
+        } else {
+          const extras = Math.ceil(len / limite) - 1;
+          linhasSeg += extras;
+          linhaAtual = len % limite || limite;
+        }
+      } else if (linhaAtual + 1 + len <= limite) {
+        linhaAtual += 1 + len;
+      } else {
+        linhasSeg += 1;
+        if (len <= limite) {
+          linhaAtual = len;
+        } else {
+          const extras = Math.ceil(len / limite) - 1;
+          linhasSeg += extras;
+          linhaAtual = len % limite || limite;
+        }
+      }
+    }
 
-    const primeiraComTag = primeiraCelula.replace(
-      /(<a:t\b[^>]*>)/,
-      "$1{{#itens}}"
-    );
-    atualizado = atualizado.replace(primeiraCelula, primeiraComTag);
+    linhas += linhasSeg;
+  }
 
-    const ultimaComTag = ultimaCelula.replace(
-      /(<\/a:t>)(?![\s\S]*<\/a:t>)/,
-      "{{/itens}}$1"
-    );
-    atualizado = atualizado.replace(ultimaCelula, ultimaComTag);
+  return Math.max(1, linhas);
+}
 
-    return atualizado;
+function calcularMetricasLinhasTabela(tblXml, opcoes = {}) {
+  const {
+    ignorarPlaceholdersTemplate = false,
+    usarAlturaCompacta = false,
+  } = opcoes;
+
+  const gridMatch = tblXml.match(/<a:tblGrid\b[^>]*>([\s\S]*?)<\/a:tblGrid>/);
+  const colWidths = gridMatch
+    ? [...gridMatch[1].matchAll(/<a:gridCol\b[^>]*?\bw="(\d+)"/g)].map((m) =>
+        Number(m[1])
+      )
+    : [];
+
+  const trMatches = [
+    ...tblXml.matchAll(/<a:tr\b([^>]*?)>([\s\S]*?)<\/a:tr>/g),
+  ];
+
+  const alturasLinhas = [];
+  let alturaTotal = 0;
+
+  trMatches.forEach((trMatch, rowIdx) => {
+    const trAttrs = trMatch[1];
+    const trBody = trMatch[2];
+    const hMatch = trAttrs.match(/\bh="(\d+)"/);
+    const hAttr = hMatch ? Number(hMatch[1]) : 0;
+
+    const tcMatches = [
+      ...trBody.matchAll(/<a:tc\b([^>]*?)>([\s\S]*?)<\/a:tc>/g),
+    ];
+
+    let maxAlturaReqCelula = 0;
+
+    tcMatches.forEach((tcMatch, colIdx) => {
+      const tcAttrs = tcMatch[1];
+      const tcBody = tcMatch[2];
+
+      if (/\b(?:hMerge|vMerge)="(?:1|true)"/i.test(tcAttrs)) {
+        return;
+      }
+
+      const spanMatch = tcAttrs.match(/\bgridSpan="(\d+)"/);
+      const gridSpan = spanMatch ? Math.max(1, Number(spanMatch[1])) : 1;
+
+      let larguraCelulaEmu = 0;
+      for (let k = 0; k < gridSpan; k++) {
+        larguraCelulaEmu += colWidths[colIdx + k] || 850000;
+      }
+
+      const tcPrMatch = tcBody.match(/<a:tcPr\b([^>]*?)>/);
+      const tcPrAttrs = tcPrMatch ? tcPrMatch[1] : "";
+
+      const lerMargem = (nomeAttr, padrao) => {
+        const m = tcPrAttrs.match(new RegExp(`\\b${nomeAttr}="(\\d+)"`));
+        return m ? Number(m[1]) : padrao;
+      };
+
+      const marT = lerMargem("marT", 45720);
+      const marB = lerMargem("marB", 45720);
+      const marL = lerMargem("marL", 91440);
+      const marR = lerMargem("marR", 91440);
+
+      const szMatches = [
+        ...tcBody.matchAll(
+          /<a:(?:rPr|defRPr|endParaRPr)\b[^>]*?\bsz="(\d+)"/g
+        ),
+      ].map((m) => Number(m[1]));
+      const sz = szMatches.length > 0 ? Math.max(...szMatches) : 1050;
+      const fontPt = sz / 100;
+
+      const paragrafos = [...tcBody.matchAll(/<a:p\b[^>]*>([\s\S]*?)<\/a:p>/g)];
+      let totalLinhas = 0;
+
+      if (paragrafos.length === 0) {
+        totalLinhas = 1;
+      } else if (ignorarPlaceholdersTemplate && rowIdx > 0) {
+        totalLinhas = Math.max(1, paragrafos.length);
+      } else {
+        const larguraUtilPt = Math.max(
+          16,
+          (larguraCelulaEmu - marL - marR) / 12700
+        );
+        const charsPorLinha = Math.max(
+          3,
+          Math.floor(larguraUtilPt / (fontPt * 0.56))
+        );
+
+        for (const pMatch of paragrafos) {
+          const txtP = extrairTextoLimpoXml(pMatch[1]);
+          totalLinhas += contarLinhasQuebraPalavras(txtP, charsPorLinha);
+        }
+      }
+
+      totalLinhas = Math.max(1, totalLinhas);
+      const alturaLinhaTextoEmu = Math.round(fontPt * 1.38 * 12700);
+      const alturaReq =
+        marT + marB + totalLinhas * alturaLinhaTextoEmu + 18000;
+
+      if (alturaReq > maxAlturaReqCelula) {
+        maxAlturaReqCelula = alturaReq;
+      }
+    });
+
+    const alturaLinha =
+      usarAlturaCompacta && rowIdx > 0
+        ? Math.max(175000, maxAlturaReqCelula)
+        : Math.max(hAttr, maxAlturaReqCelula);
+
+    alturasLinhas.push(alturaLinha);
+    alturaTotal += alturaLinha;
   });
 
-  zip.file("ppt/slides/slide1.xml", novoXml);
+  return {
+    alturaTotal,
+    alturasLinhas,
+    qtdLinhasDados: Math.max(0, trMatches.length - 1),
+  };
+}
+
+function sincronizarAlturasLinhasTabelaXml(tblXml, opcoes = {}) {
+  const metricas = calcularMetricasLinhasTabela(tblXml, opcoes);
+  let idx = 0;
+
+  const xmlAtualizado = tblXml.replace(
+    /<a:tr\b([^>]*?)>/g,
+    (full, attrs) => {
+      const novaAltura = Math.round(
+        metricas.alturasLinhas[idx++] || 240000
+      );
+      if (/\bh="\d+"/.test(attrs)) {
+        return `<a:tr${attrs.replace(/\bh="\d+"/, `h="${novaAltura}"`)}>`;
+      }
+      return `<a:tr h="${novaAltura}"${attrs}>`;
+    }
+  );
+
+  return {
+    tblXml: xmlAtualizado,
+    alturaTotal: metricas.alturaTotal,
+    qtdLinhasDados: metricas.qtdLinhasDados,
+  };
+}
+
+function compactarUmaTabelaDadosXml(tblXml, configCompactacao) {
+  const { novoSz, marV, marH } = configCompactacao;
+  let rowIdx = 0;
+
+  const tblEditada = tblXml.replace(
+    /<a:tr\b([^>]*?)>([\s\S]*?)<\/a:tr>/g,
+    (trFull, trAttrs, trBody) => {
+      const idx = rowIdx++;
+      if (idx === 0) return trFull;
+
+      const novoBody = trBody.replace(
+        /<a:tc\b([^>]*?)>([\s\S]*?)<\/a:tc>/g,
+        (tcFull, tcAttrs, tcInner) => {
+          let inner = tcInner;
+
+          if (/<a:tcPr\b/.test(inner)) {
+            inner = inner.replace(
+              /<a:tcPr\b([^>]*?)(\/?)>/,
+              (_, attrs, selfClose) => {
+                const limpo = attrs.replace(/\s*\bmar[TBLR]="[^"]*"/g, "");
+                return `<a:tcPr${limpo} marT="${marV}" marB="${marV}" marL="${marH}" marR="${marH}"${selfClose}>`;
+              }
+            );
+          } else if (/<\/a:txBody>/.test(inner)) {
+            inner = inner.replace(
+              /<\/a:txBody>/,
+              `</a:txBody><a:tcPr marT="${marV}" marB="${marV}" marL="${marH}" marR="${marH}"/>`
+            );
+          }
+
+          inner = inner.replace(
+            /<a:(rPr|endParaRPr|defRPr)\b([^>]*?)(\/?)>/g,
+            (_, tag, attrs, selfClose) => {
+              const limpo = attrs.replace(/\s*\bsz="\d+"/g, "");
+              return `<a:${tag}${limpo} sz="${novoSz}"${selfClose}>`;
+            }
+          );
+
+          inner = inner.replace(
+            /<a:r(\b[^>]*?)>(\s*)<a:t\b/g,
+            (_, rAttrs, ws) => `<a:r${rAttrs}>${ws}<a:rPr sz="${novoSz}"/><a:t`
+          );
+
+          return `<a:tc${tcAttrs}>${inner}</a:tc>`;
+        }
+      );
+
+      return `<a:tr${trAttrs}>${novoBody}</a:tr>`;
+    }
+  );
+
+  return sincronizarAlturasLinhasTabelaXml(tblEditada, {
+    usarAlturaCompacta: true,
+  });
+}
+
+function lerDimensoesBloco(bloco, opcoesTabela = {}) {
+  const ramo = obterRamoPrincipalXml(bloco);
+  let escopoXfrm = "";
+
+  if (/^\s*<p:grpSp\b/.test(ramo)) {
+    const grpPr = ramo.match(/<p:grpSpPr\b[^>]*>([\s\S]*?)<\/p:grpSpPr>/);
+    escopoXfrm = grpPr ? grpPr[1] : "";
+  } else if (/<p:graphicFrame\b/.test(ramo)) {
+    const xfrm = ramo.match(/<(?:p|a):xfrm\b[^>]*>([\s\S]*?)<\/(?:p|a):xfrm>/);
+    escopoXfrm = xfrm ? xfrm[0] : "";
+  } else {
+    const spPr = ramo.match(/<p:spPr\b[^>]*>([\s\S]*?)<\/p:spPr>/);
+    escopoXfrm = spPr ? spPr[1] : "";
+  }
+
+  const xfrmMatch = escopoXfrm.match(
+    /<(?:p|a):xfrm\b[^>]*>([\s\S]*?)<\/(?:p|a):xfrm>/
+  );
+  const alvo = xfrmMatch ? xfrmMatch[1] : escopoXfrm;
+
+  const offMatch = alvo.match(/<a:off\b([^>]*?)>/);
+  const extMatch = alvo.match(/<a:ext\b([^>]*?)>/);
+
+  const yMatch = offMatch ? offMatch[1].match(/\by="(-?\d+)"/) : null;
+  const cyMatch = extMatch ? extMatch[1].match(/\bcy="(-?\d+)"/) : null;
+
+  let cy = cyMatch ? Number(cyMatch[1]) : 0;
+  let alturaTabela = 0;
+
+  if (/<a:tbl\b/.test(ramo) && !/^\s*<p:grpSp\b/.test(ramo)) {
+    const tblMatch = ramo.match(/<a:tbl\b[\s\S]*?<\/a:tbl>/);
+    if (tblMatch) {
+      alturaTabela = calcularMetricasLinhasTabela(
+        tblMatch[0],
+        opcoesTabela
+      ).alturaTotal;
+      cy = Math.max(cy, alturaTabela);
+    }
+  }
+
+  return {
+    y: yMatch ? Number(yMatch[1]) : null,
+    cy,
+    alturaTabela,
+  };
+}
+
+function atualizarCyElementoUnicoXml(xmlElemento, novoCy) {
+  const cyArred = Math.round(novoCy);
+
+  if (/^\s*<p:grpSp\b/.test(xmlElemento)) {
+    return xmlElemento.replace(
+      /<p:grpSpPr\b[^>]*>[\s\S]*?<\/p:grpSpPr>/,
+      (grpPr) =>
+        grpPr.replace(
+          /<a:xfrm\b[^>]*>[\s\S]*?<\/a:xfrm>/,
+          (xfrm) =>
+            xfrm.replace(
+              /(<a:ext\b[^>]*?\bcy=")(-?\d+)(")/,
+              `$1${cyArred}$3`
+            )
+        )
+    );
+  }
+
+  if (/<p:graphicFrame\b/.test(xmlElemento)) {
+    return xmlElemento.replace(
+      /<(?:p|a):xfrm\b[^>]*>[\s\S]*?<\/(?:p|a):xfrm>/,
+      (xfrm) =>
+        xfrm.replace(
+          /(<a:ext\b[^>]*?\bcy=")(-?\d+)(")/,
+          `$1${cyArred}$3`
+        )
+    );
+  }
+
+  return xmlElemento.replace(
+    /<p:spPr\b[^>]*>[\s\S]*?<\/p:spPr>/,
+    (spPr) =>
+      spPr.replace(
+        /<a:xfrm\b[^>]*>[\s\S]*?<\/a:xfrm>/,
+        (xfrm) =>
+          xfrm.replace(
+            /(<a:ext\b[^>]*?\bcy=")(-?\d+)(")/,
+            `$1${cyArred}$3`
+          )
+      )
+  );
+}
+
+function atualizarCyNoBloco(bloco, novoCy) {
+  if (bloco.nome === "mc:AlternateContent") {
+    return bloco.xml.replace(
+      /(<mc:(?:Choice|Fallback)\b[^>]*>\s*)([\s\S]*?)(\s*<\/mc:(?:Choice|Fallback)>)/g,
+      (_, openTag, innerXml, closeTag) =>
+        `${openTag}${atualizarCyElementoUnicoXml(innerXml, novoCy)}${closeTag}`
+    );
+  }
+  return atualizarCyElementoUnicoXml(bloco.xml, novoCy);
+}
+
+function deslocarElementoUnicoXml(xmlElemento, deltaY) {
+  const delta = Math.round(deltaY);
+  if (delta === 0) return xmlElemento;
+
+  if (/^\s*<p:grpSp\b/.test(xmlElemento)) {
+    return xmlElemento.replace(
+      /<p:grpSpPr\b[^>]*>[\s\S]*?<\/p:grpSpPr>/,
+      (grpPr) =>
+        grpPr.replace(
+          /<a:xfrm\b[^>]*>[\s\S]*?<\/a:xfrm>/,
+          (xfrm) =>
+            xfrm.replace(
+              /(<a:off\b[^>]*?\by=")(-?\d+)(")/,
+              (_, p1, yStr, p3) => `${p1}${Number(yStr) + delta}${p3}`
+            )
+        )
+    );
+  }
+
+  if (/<p:graphicFrame\b/.test(xmlElemento)) {
+    return xmlElemento.replace(
+      /<(?:p|a):xfrm\b[^>]*>[\s\S]*?<\/(?:p|a):xfrm>/,
+      (xfrm) =>
+        xfrm.replace(
+          /(<a:off\b[^>]*?\by=")(-?\d+)(")/,
+          (_, p1, yStr, p3) => `${p1}${Number(yStr) + delta}${p3}`
+        )
+    );
+  }
+
+  return xmlElemento.replace(
+    /<p:spPr\b[^>]*>[\s\S]*?<\/p:spPr>/,
+    (spPr) =>
+      spPr.replace(
+        /<a:xfrm\b[^>]*>[\s\S]*?<\/a:xfrm>/,
+        (xfrm) =>
+          xfrm.replace(
+            /(<a:off\b[^>]*?\by=")(-?\d+)(")/,
+            (_, p1, yStr, p3) => `${p1}${Number(yStr) + delta}${p3}`
+          )
+      )
+  );
+}
+
+function deslocarBlocoVerticalmente(bloco, deltaY) {
+  const delta = Math.round(deltaY);
+  if (delta === 0) return bloco.xml;
+
+  if (bloco.nome === "mc:AlternateContent") {
+    return bloco.xml.replace(
+      /(<mc:(?:Choice|Fallback)\b[^>]*>\s*)([\s\S]*?)(\s*<\/mc:(?:Choice|Fallback)>)/g,
+      (_, openTag, innerXml, closeTag) =>
+        `${openTag}${deslocarElementoUnicoXml(innerXml, delta)}${closeTag}`
+    );
+  }
+
+  return deslocarElementoUnicoXml(bloco.xml, delta);
+}
+
+function aplicarTransformacaoTabelasNoBloco(bloco, transformadorTbl) {
+  let ultimaAltura = 0;
+  let qtdLinhasDados = 0;
+
+  const novoXml = bloco.xml.replace(
+    /<a:tbl\b[\s\S]*?<\/a:tbl>/g,
+    (tblXml) => {
+      const res = transformadorTbl(tblXml);
+      ultimaAltura = res.alturaTotal;
+      qtdLinhasDados = res.qtdLinhasDados;
+      return res.tblXml;
+    }
+  );
+
+  const blocoComTbl = { ...bloco, xml: novoXml };
+  const xmlComCy =
+    ultimaAltura > 0
+      ? atualizarCyNoBloco(blocoComTbl, ultimaAltura)
+      : novoXml;
+
+  return {
+    xml: xmlComCy,
+    alturaTotal: ultimaAltura,
+    qtdLinhasDados,
+  };
+}
+
+function expandirAlturaSlidePresentationXml(zip, novoSlideCy) {
+  const presFile = zip.file("ppt/presentation.xml");
+  if (!presFile) return;
+
+  const cyClamped = Math.min(51206400, Math.max(6858000, Math.round(novoSlideCy)));
+  const presXml = presFile.asText();
+
+  const novoPresXml = presXml.replace(
+    /<p:sldSz\b([^>]*?)(\/?)>/,
+    (full, attrs, selfClose) => {
+      let novosAttrs = attrs.replace(/\bcy="\d+"/, `cy="${cyClamped}"`);
+      if (/\btype="[^"]*"/.test(novosAttrs)) {
+        novosAttrs = novosAttrs.replace(/\btype="[^"]*"/, 'type="custom"');
+      }
+      return `<p:sldSz${novosAttrs}${selfClose}>`;
+    }
+  );
+
+  if (novoPresXml !== presXml) {
+    zip.file("ppt/presentation.xml", novoPresXml);
+  }
+}
+
+function obterMetricasContainerAntes(containerInterno) {
+  const blocos = extrairBlocosTopLevelSpTree(containerInterno);
+  const tabelaItens = blocos.find((b) => isTabelaDadosItem(b));
+
+  if (tabelaItens) {
+    const dim = lerDimensoesBloco(tabelaItens, {
+      ignorarPlaceholdersTemplate: true,
+    });
+    return {
+      idTabela: obterIdElementoBloco(tabelaItens),
+      tableY: dim.y,
+      alturaAntes: dim.alturaTabela || dim.cy,
+      dentroDeGrupo: false,
+    };
+  }
+
+  for (const b of blocos) {
+    const ramo = obterRamoPrincipalXml(b);
+    if (/^\s*<p:grpSp\b/.test(ramo)) {
+      const mGrp = ramo.match(/^(\s*<p:grpSp\b[^>]*>)([\s\S]*?)(<\/p:grpSp>\s*)$/);
+      if (mGrp) {
+        const sub = obterMetricasContainerAntes(mGrp[2]);
+        if (sub) {
+          return { ...sub, dentroDeGrupo: true };
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+function obterMetricasTabelaDadosItem(zip) {
+  let slideCy = 6858000;
+  const presFile = zip.file("ppt/presentation.xml");
+  if (presFile) {
+    const sldSzMatch = presFile.asText().match(/<p:sldSz\b[^>]*\bcy="(\d+)"/);
+    if (sldSzMatch) {
+      slideCy = Number(sldSzMatch[1]);
+    }
+  }
+
+  const porSlide = {};
+
+  for (const caminhoSlide of listarArquivosSlide(zip)) {
+    const slideFile = zip.file(caminhoSlide);
+    if (!slideFile) continue;
+
+    const xml = slideFile.asText();
+    const spTreeMatch = xml.match(/<p:spTree\b[^>]*>([\s\S]*?)<\/p:spTree>/);
+    if (!spTreeMatch) continue;
+
+    const info = obterMetricasContainerAntes(spTreeMatch[1]);
+    if (info && info.tableY !== null) {
+      porSlide[caminhoSlide] = info;
+    }
+  }
+
+  return Object.keys(porSlide).length > 0 ? { slideCy, porSlide } : null;
+}
+
+function reajustarContainerComTabela(containerInterno, infoAntes, slideCy) {
+  const blocos = extrairBlocosTopLevelSpTree(containerInterno);
+  const blocoTabela =
+    blocos.find((b) => isTabelaDadosItem(b, infoAntes.idTabela)) ||
+    blocos.find((b) => isTabelaDadosItem(b));
+
+  if (!blocoTabela) {
+    // Se a tabela estiver agrupada dentro de um <p:grpSp>, ajusta o grupo internamente
+    for (const b of blocos) {
+      if (b.nome !== "p:grpSp") continue;
+      const mGrp = b.xml.match(/^(\s*<p:grpSp\b[^>]*>)([\s\S]*?)(<\/p:grpSp>\s*)$/);
+      if (!mGrp) continue;
+
+      const subRes = reajustarContainerComTabela(mGrp[2], infoAntes, slideCy);
+      if (!subRes || !subRes.alterado) continue;
+
+      let novoGrupoXml = `${mGrp[1]}${subRes.xmlInterno}${mGrp[3]}`;
+      const cresc = Math.max(0, subRes.crescimentoLiquido || 0);
+      if (cresc > 0) {
+        novoGrupoXml = novoGrupoXml.replace(
+          /<p:grpSpPr\b[^>]*>[\s\S]*?<\/p:grpSpPr>/,
+          (grpPr) =>
+            grpPr
+              .replace(
+                /(<a:ext\b[^>]*?\bcy=")(\d+)(")/,
+                (_, p1, cyStr, p3) => `${p1}${Number(cyStr) + cresc}${p3}`
+              )
+              .replace(
+                /(<a:chExt\b[^>]*?\bcy=")(\d+)(")/,
+                (_, p1, cyStr, p3) => `${p1}${Number(cyStr) + cresc}${p3}`
+              )
+        );
+      }
+
+      const dimGrupo = lerDimensoesBloco(b);
+      let out = "";
+      let cur = 0;
+      for (const outro of blocos) {
+        out += containerInterno.slice(cur, outro.start);
+        if (outro === b) {
+          out += novoGrupoXml;
+        } else {
+          const d = lerDimensoesBloco(outro);
+          if (
+            cresc > 0 &&
+            dimGrupo.y !== null &&
+            d.y !== null &&
+            d.y > dimGrupo.y + 50000
+          ) {
+            out += deslocarBlocoVerticalmente(outro, cresc);
+          } else {
+            out += outro.xml;
+          }
+        }
+        cur = outro.end;
+      }
+      out += containerInterno.slice(cur);
+
+      return {
+        alterado: true,
+        xmlInterno: out,
+        movidos: subRes.movidos,
+        maxBottomFinal: subRes.maxBottomFinal,
+        crescimentoLiquido: cresc,
+      };
+    }
+    return null;
+  }
+
+  const dimTabela = lerDimensoesBloco(blocoTabela);
+  const tableY = dimTabela.y !== null ? dimTabela.y : infoAntes.tableY;
+  const alturaAntes = infoAntes.alturaAntes || 800000;
+
+  // 1. Sincroniza alturas reais das linhas renderizadas da tabela Dados do Item
+  let estadoTabela = aplicarTransformacaoTabelasNoBloco(blocoTabela, (tbl) =>
+    sincronizarAlturasLinhasTabelaXml(tbl, { usarAlturaCompacta: false })
+  );
+
+  let alturaDepois = estadoTabela.alturaTotal;
+  const qtdLinhasDados = estadoTabela.qtdLinhasDados;
+
+  // Identifica todos os elementos posicionados abaixo do topo da tabela Dados do Item
+  const limiarYAbaixo = tableY + Math.min(180000, Math.floor(alturaAntes * 0.35));
+  const elementosAbaixo = [];
+
+  for (const b of blocos) {
+    if (b === blocoTabela) continue;
+    const dim = lerDimensoesBloco(b);
+    if (dim.y !== null && dim.y > limiarYAbaixo) {
+      elementosAbaixo.push({
+        bloco: b,
+        y: dim.y,
+        cy: dim.cy,
+      });
+    }
+  }
+
+  if (elementosAbaixo.length === 0) {
+    if (alturaDepois <= alturaAntes) return null;
+    const xmlSemAbaixo =
+      containerInterno.slice(0, blocoTabela.start) +
+      estadoTabela.xml +
+      containerInterno.slice(blocoTabela.end);
+    return {
+      alterado: true,
+      xmlInterno: xmlSemAbaixo,
+      movidos: 0,
+      maxBottomFinal: tableY + alturaDepois,
+      crescimentoLiquido: Math.max(0, alturaDepois - alturaAntes),
+    };
+  }
+
+  const minYAbaixo = Math.min(...elementosAbaixo.map((e) => e.y));
+  const maxBottomAbaixo = Math.max(...elementosAbaixo.map((e) => e.y + e.cy));
+
+  // Se houver apenas 1 linha de item e ela já tiver folga suficiente acima de Coberturas, preserva o layout original
+  if (qtdLinhasDados <= 1 && tableY + alturaDepois + 120000 <= minYAbaixo) {
+    return null;
+  }
+
+  const gapOriginalTopo = minYAbaixo - (tableY + alturaAntes);
+  const gapPadrao = Math.min(480000, Math.max(160000, gapOriginalTopo));
+  const limiteInferior = slideCy - 90000;
+
+  let novoBottomTabela = tableY + alturaDepois;
+  let gapTopo = gapPadrao;
+  let deslocamentoBase = novoBottomTabela + gapTopo - minYAbaixo;
+
+  // Fase 1: reduz folga excessiva logo abaixo da tabela Dados do Item (até o mínimo limpo de 135.000 EMUs)
+  if (maxBottomAbaixo + deslocamentoBase > limiteInferior && gapTopo > 135000) {
+    const excesso = maxBottomAbaixo + deslocamentoBase - limiteInferior;
+    gapTopo = Math.max(135000, gapTopo - excesso);
+    deslocamentoBase = novoBottomTabela + gapTopo - minYAbaixo;
+  }
+
+  // Fase 2: compacta margens internas e fonte das linhas de dados da tabela para caber no slide sem sobrepor
+  if (maxBottomAbaixo + deslocamentoBase > limiteInferior && qtdLinhasDados >= 2) {
+    const excessoAntesCompactar =
+      maxBottomAbaixo + deslocamentoBase - limiteInferior;
+
+    const nivelModerado = { novoSz: 900, marV: 20000, marH: 57150 };
+    const nivelForte = { novoSz: 800, marV: 14000, marH: 45720 };
+
+    const primeiroNivel =
+      excessoAntesCompactar <= 450000 && qtdLinhasDados <= 4
+        ? nivelModerado
+        : nivelForte;
+
+    estadoTabela = aplicarTransformacaoTabelasNoBloco(blocoTabela, (tbl) =>
+      compactarUmaTabelaDadosXml(tbl, primeiroNivel)
+    );
+    alturaDepois = estadoTabela.alturaTotal;
+    novoBottomTabela = tableY + alturaDepois;
+    gapTopo = 135000;
+    deslocamentoBase = novoBottomTabela + gapTopo - minYAbaixo;
+
+    if (
+      primeiroNivel === nivelModerado &&
+      maxBottomAbaixo + deslocamentoBase > limiteInferior
+    ) {
+      estadoTabela = aplicarTransformacaoTabelasNoBloco(blocoTabela, (tbl) =>
+        compactarUmaTabelaDadosXml(tbl, nivelForte)
+      );
+      alturaDepois = estadoTabela.alturaTotal;
+      novoBottomTabela = tableY + alturaDepois;
+      deslocamentoBase = novoBottomTabela + gapTopo - minYAbaixo;
+    }
+  }
+
+  // Fase 3: se ainda faltar espaço vertical, reduz folgas grandes entre seções inferiores (ex: Coberturas -> Prêmio)
+  const deltaPorBloco = new Map();
+  let excessoRestante = Math.max(
+    0,
+    maxBottomAbaixo + deslocamentoBase - limiteInferior
+  );
+
+  const ordenados = [...elementosAbaixo].sort((a, b) => a.y - b.y);
+  const bandas = [];
+
+  for (const el of ordenados) {
+    const ultimaBanda = bandas[bandas.length - 1];
+    if (ultimaBanda && el.y <= ultimaBanda.maxBottom + 35000) {
+      ultimaBanda.itens.push(el);
+      ultimaBanda.maxBottom = Math.max(ultimaBanda.maxBottom, el.y + el.cy);
+    } else {
+      bandas.push({
+        minY: el.y,
+        maxBottom: el.y + el.cy,
+        itens: [el],
+      });
+    }
+  }
+
+  let reducaoAcumulada = 0;
+  bandas.forEach((banda, idxBanda) => {
+    if (idxBanda > 0 && excessoRestante > 0) {
+      const gapEntreBandas = banda.minY - bandas[idxBanda - 1].maxBottom;
+      if (gapEntreBandas > 140000) {
+        const economia = Math.min(excessoRestante, gapEntreBandas - 140000);
+        reducaoAcumulada += economia;
+        excessoRestante -= economia;
+      }
+    }
+
+    const deltaFinalBanda = Math.round(deslocamentoBase - reducaoAcumulada);
+    for (const item of banda.itens) {
+      deltaPorBloco.set(item.bloco, deltaFinalBanda);
+    }
+  });
+
+  let maxBottomFinal = novoBottomTabela;
+  for (const el of elementosAbaixo) {
+    const d = deltaPorBloco.get(el.bloco) || 0;
+    maxBottomFinal = Math.max(maxBottomFinal, el.y + el.cy + d);
+  }
+
+  const novoSlideCy =
+    maxBottomFinal + 90000 > slideCy
+      ? Math.min(51206400, Math.round(maxBottomFinal + 180000))
+      : slideCy;
+
+  let resultadoInterno = "";
+  let cursor = 0;
+  let movidos = 0;
+
+  for (const b of blocos) {
+    resultadoInterno += containerInterno.slice(cursor, b.start);
+
+    if (b === blocoTabela) {
+      resultadoInterno += estadoTabela.xml;
+    } else if (deltaPorBloco.has(b)) {
+      const delta = deltaPorBloco.get(b);
+      resultadoInterno += deslocarBlocoVerticalmente(b, delta);
+      if (delta !== 0) movidos++;
+    } else {
+      // Se o slide precisou crescer (muitos itens), acompanha eventual retângulo de fundo de página inteira
+      const dim = lerDimensoesBloco(b);
+      if (
+        novoSlideCy > slideCy &&
+        dim.y !== null &&
+        dim.y <= 80000 &&
+        dim.cy >= slideCy * 0.9
+      ) {
+        resultadoInterno += atualizarCyNoBloco(b, novoSlideCy - dim.y);
+      } else {
+        resultadoInterno += b.xml;
+      }
+    }
+
+    cursor = b.end;
+  }
+
+  resultadoInterno += containerInterno.slice(cursor);
+
+  return {
+    alterado: true,
+    xmlInterno: resultadoInterno,
+    movidos,
+    maxBottomFinal,
+    novoSlideCy,
+    crescimentoLiquido: Math.max(0, maxBottomFinal - maxBottomAbaixo),
+  };
+}
+
+function ajustarPosicaoElementosAbaixo(zip, metricasAntes) {
+  if (!metricasAntes || !metricasAntes.porSlide) return;
+
+  let maiorSlideCyNecessario = metricasAntes.slideCy;
+
+  for (const [caminhoSlide, infoAntes] of Object.entries(
+    metricasAntes.porSlide
+  )) {
+    const slideFile = zip.file(caminhoSlide);
+    if (!slideFile) continue;
+
+    const xml = slideFile.asText();
+    const spTreeMatch = xml.match(
+      /(<p:spTree\b[^>]*>)([\s\S]*?)(<\/p:spTree>)/
+    );
+    if (!spTreeMatch) continue;
+
+    const res = reajustarContainerComTabela(
+      spTreeMatch[2],
+      infoAntes,
+      metricasAntes.slideCy
+    );
+    if (!res || !res.alterado) continue;
+
+    const novoXml = xml.replace(
+      spTreeMatch[0],
+      `${spTreeMatch[1]}${res.xmlInterno}${spTreeMatch[3]}`
+    );
+    zip.file(caminhoSlide, novoXml);
+
+    if (res.novoSlideCy && res.novoSlideCy > maiorSlideCyNecessario) {
+      maiorSlideCyNecessario = res.novoSlideCy;
+    }
+
+    console.log(
+      `Layout PPTX ajustado em ${caminhoSlide}: ${res.movidos} elemento(s) reposicionado(s) sem sobreposição.`
+    );
+  }
+
+  if (maiorSlideCyNecessario > metricasAntes.slideCy) {
+    expandirAlturaSlidePresentationXml(zip, maiorSlideCyNecessario);
+    console.log(
+      `Altura do slide expandida automaticamente para ${maiorSlideCyNecessario} EMUs para comportar todos os itens.`
+    );
+  }
 }
 
 function atualizarCabecalhoAdicionalNoSlide(zip, tipoAdicional) {
@@ -897,7 +2011,6 @@ function montarConfigGemini(modelo, schema, abortSignal) {
 
 async function gerarComTentativas(ai, prompt, schema) {
   const modeloEnv = String(process.env.GEMINI_MODEL || "").trim();
-  // Modelo mais rápido primeiro; demais ficam apenas como fallback
   const modelos = [
     ...(modeloEnv ? [modeloEnv] : []),
     "gemini-3.5-flash-lite",
@@ -1040,13 +2153,25 @@ exports.analisarPdf = async (req, res) => {
       });
     }
 
+    const nomeArquivoOriginal =
+      String(req.body.nomeArquivoPdf || "").trim() ||
+      decodificarNomeOriginalMulter(pdfFile.originalname);
+
     carregarTemplateBuffer(tipoSelecionado);
 
     const chaveCache = `${calcularHashBuffer(pdfFile.buffer)}_${tipoSelecionado}`;
     if (cacheExtracao.has(chaveCache)) {
       const dadosCache = JSON.parse(JSON.stringify(cacheExtracao.get(chaveCache)));
+      const metaNomeCache = extrairMetadadosNomeCalculo(
+        nomeArquivoOriginal,
+        dadosCache.SEGURADO,
+        tipoSelecionado
+      );
+      Object.assign(dadosCache, metaNomeCache);
+      salvarNomeCacheSegurado(dadosCache.SEGURADO, metaNomeCache);
+
       console.log(
-        `[CACHE] PDF retornado instantaneamente em ${Math.round(performance.now() - tTotal)} ms.`
+        `[CACHE] PDF retornado instantaneamente em ${Math.round(performance.now() - tTotal)} ms (${metaNomeCache.NOME_ARQUIVO_PPTX}.pptx).`
       );
       return res.render("index", {
         dados: dadosCache,
@@ -1072,11 +2197,11 @@ exports.analisarPdf = async (req, res) => {
 - Use EXCLUSIVAMENTE dados do documento (exceto deduzir a marca oficial quando constar apenas o modelo, como "HR 2.5" -> "HYUNDAI").
 - Marca VOLKSWAGEN -> retorne exatamente "VW".
 - Marca MERCEDES-BENZ (ou variações como Mercedes, Mercedez-Benz, M.Benz) -> retorne exatamente "M.B".
+- FRANQUIA_CASCO e FRANQUIA_BLINDAGEM: retorne EXCLUSIVAMENTE o valor monetário sem "R$" (ex: "4.500,00" em FRANQUIA_CASCO e "5.000" em FRANQUIA_BLINDAGEM). NUNCA retorne palavras descritivas como "Reduzida", "Normal", "Obrigatória", "Majorada" ou porcentagens.
 - PLACA ausente, em branco, "A definir" ou "Sem placa" -> retorne exatamente "A/C".
 - Demais campos ausentes ou não aplicáveis -> retorne "-".
 - Valores monetários fora de coberturas (VALOR_FIPE, PREMIO_A_VISTA, VALOR_PARCELA, TOTAL_RESTITUICAO, PREMIO_LIQUIDO, PREMIO_CASCO, PREMIO_RCF, PREMIO_ITEM_SAINDO): formato brasileiro com centavos e SEM "R$" (ex: "108.803,00").
 - Valores monetários de COBERTURAS (DANOS_MATERIAIS, DANOS_CORPORAIS, DANOS_MORAIS, APP_MORTE, APP_INVALIDEZ, BLINDAGEM, FRANQUIA_BLINDAGEM): SEM "R$" e SEM ",00" (ex: "100.000").
-- FRANQUIA_CASCO e FRANQUIA_BLINDAGEM: retorne EXCLUSIVAMENTE o valor monetário sem "R$" (ex: "4.500,00" em FRANQUIA_CASCO e "5.000" em FRANQUIA_BLINDAGEM). NUNCA retorne palavras de tipo como "Reduzida", "Normal", "Obrigatória", "Majorada" ou porcentagens. Se o PDF não informar valor em reais, retorne "-".
 - CASCO: apenas a porcentagem FIPE, SEM a palavra "FIPE" (ex: "100%"). Nunca prêmio nem franquia.
 - GARANTIA_0KM: se o veículo que entra for Zero Km (ZERO_KM = "Sim"), preencha obrigatoriamente "90 dias".
 - TIPO_ADICIONAL / BLINDAGEM / FRANQUIA_BLINDAGEM: se houver "Carroceria" ou "Equipamento" contratado, defina TIPO_ADICIONAL correspondente e preencha valor/franquia nesses campos; caso contrário, use "Blindagem".
@@ -1119,9 +2244,10 @@ exports.analisarPdf = async (req, res) => {
                 description: "Número sequencial do item na apólice/frota",
               },
               MARCA: {
-  type: Type.STRING,
-  description: "Fabricante/marca do veículo (usar VW para Volkswagen e M.B para Mercedes-Benz)",
-},
+                type: Type.STRING,
+                description:
+                  "Fabricante/marca do veículo (usar VW para Volkswagen e M.B para Mercedes-Benz)",
+              },
               MODELO: {
                 type: Type.STRING,
                 description: "Modelo e versão do veículo",
@@ -1144,10 +2270,10 @@ exports.analisarPdf = async (req, res) => {
                   "Placa do veículo (7 caracteres, ex: SCS2B27). Caso não encontre a placa no PDF, retorne exatamente A/C",
               },
               FRANQUIA_CASCO: {
-  type: Type.STRING,
-  description:
-    "Apenas o valor monetário da franquia de casco, sem R$ e sem o tipo/descrição como Reduzida ou Obrigatória (ex: 4.500,00). Retorne - se não constar valor monetário",
-},
+                type: Type.STRING,
+                description:
+                  "Apenas o valor monetário da franquia de casco sem R$ e sem tipo/descrição como Reduzida ou Obrigatória (ex: 4.500,00). Retorne - se não constar valor monetário",
+              },
               ZERO_KM: { type: Type.STRING, description: "Sim ou Não" },
               COD_FIPE: {
                 type: Type.STRING,
@@ -1218,10 +2344,10 @@ exports.analisarPdf = async (req, res) => {
             "Valor/limite contratado sem R$ e sem ,00 para Blindagem, Carroceria ou Equipamento (ou - se não houver)",
         },
         FRANQUIA_BLINDAGEM: {
-  type: Type.STRING,
-  description:
-    "Apenas o valor monetário da franquia contratada sem R$, sem ,00 e sem palavras descritivas para Blindagem, Carroceria ou Equipamento (ou - se não houver)",
-},
+          type: Type.STRING,
+          description:
+            "Apenas o valor monetário da franquia contratada sem R$, sem ,00 e sem palavras descritivas para Blindagem, Carroceria ou Equipamento (ou - se não houver)",
+        },
 
         OPCOES_CARNE: {
           type: Type.ARRAY,
@@ -1329,8 +2455,18 @@ exports.analisarPdf = async (req, res) => {
       );
     }
 
+    const metaNome = extrairMetadadosNomeCalculo(
+      nomeArquivoOriginal,
+      dados.SEGURADO,
+      tipoSelecionado
+    );
+    Object.assign(dados, metaNome);
+    salvarNomeCacheSegurado(dados.SEGURADO, metaNome);
+
     salvarNoCache(chaveCache, dados);
-    console.log(`[TEMPO] Total analisarPdf: ${Math.round(performance.now() - tTotal)} ms`);
+    console.log(
+      `[TEMPO] Total analisarPdf: ${Math.round(performance.now() - tTotal)} ms | PPTX: ${dados.NOME_ARQUIVO_PPTX}.pptx`
+    );
 
     return res.render("index", {
       dados,
@@ -1357,6 +2493,10 @@ exports.gerarPowerPoint = (req, res) => {
       DATA_FIM_APOLICE,
       DATA_COTACAO,
       TIPO_ADICIONAL,
+      ARQUIVO_CALCULO_ORIGEM,
+      SEGURADO_ARQUIVO,
+      MOV_ARQUIVO,
+      NOME_ARQUIVO_PPTX,
       itens: rawItens,
       ...camposEditados
     } = req.body;
@@ -1400,14 +2540,47 @@ exports.gerarPowerPoint = (req, res) => {
       itens: listaItens,
     });
 
-    ajustarPosicaoElementosAbaixo(zip, metricasAntes);
+const zipRenderizado = doc.getZip();
+    ajustarPosicaoElementosAbaixo(zipRenderizado, metricasAntes);
 
-    const outBuffer = doc.toBuffer();
-    const sufixoArquivo = tipoSelecionado.toUpperCase();
+    const outBuffer = zipRenderizado.generate({
+      type: "nodebuffer",
+      compression: "DEFLATE",
+    });
+
+    // Define o nome do arquivo: PCOM_ENDOSSO_NOME DO SEGURADO_MOV.pptx
+    let nomeBasePptx = sanitizarTrechoNomeArquivo(NOME_ARQUIVO_PPTX);
+
+    if (!nomeBasePptx) {
+      if (SEGURADO_ARQUIVO || MOV_ARQUIVO || ARQUIVO_CALCULO_ORIGEM) {
+        const metaForm = extrairMetadadosNomeCalculo(
+          ARQUIVO_CALCULO_ORIGEM,
+          SEGURADO_ARQUIVO || camposEditados.SEGURADO,
+          MOV_ARQUIVO || tipoSelecionado
+        );
+        nomeBasePptx = metaForm.NOME_ARQUIVO_PPTX;
+      } else {
+        const chaveSeg = String(camposEditados.SEGURADO || "")
+          .trim()
+          .toUpperCase();
+        const cacheMeta = cacheNomePorSegurado.get(chaveSeg);
+        if (cacheMeta && cacheMeta.NOME_ARQUIVO_PPTX) {
+          nomeBasePptx = cacheMeta.NOME_ARQUIVO_PPTX;
+        } else {
+          const segFallback =
+            sanitizarTrechoNomeArquivo(
+              camposEditados.SEGURADO && camposEditados.SEGURADO !== "-"
+                ? camposEditados.SEGURADO
+                : "SEGURADO"
+            ).toUpperCase() || "SEGURADO";
+          nomeBasePptx = `PCOM_ENDOSSO_${segFallback}_${tipoSelecionado.toUpperCase()}`;
+        }
+      }
+    }
 
     res.setHeader(
       "Content-Disposition",
-      `attachment; filename="PCOM_ENDOSSO_${sufixoArquivo}.pptx"`
+      montarContentDispositionPptx(nomeBasePptx)
     );
     res.setHeader(
       "Content-Type",
